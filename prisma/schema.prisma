@@ -9,8 +9,73 @@ datasource db {
 
 model Category {
   id          Int      @id @default(autoincrement())
-  name        String
+  name        String   @unique @db.VarChar(100)
   description String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+model Users {
+  id                 Int       @id @default(autoincrement())
+  name               String    @db.VarChar(150)
+  email              String    @unique @db.VarChar(150)
+  passwordHash       String    @db.VarChar(255)
+  isActive           Boolean   @default(true)
+  mustChangePassword Boolean   @default(true)
+  passwordChangedAt  DateTime?
+  createdBy          Int?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  userRoles   UserRoles[]
+  UserTenants UserTenants[]
+}
+
+model Roles {
+  id          Int      @id @default(autoincrement())
+  name        String   @unique @db.VarChar(50)
+  description String?  @db.VarChar(255)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  userRoles UserRoles[]
+}
+
+model UserRoles {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  roleId     Int
+  assignedAt DateTime @default(now())
+  isActive   Int      @default(1) @db.UnsignedTinyInt
+
+  user Users @relation(fields: [userId], references: [id], onDelete: Restrict)
+  role Roles @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, roleId])
+  @@index([userId])
+  @@index([roleId])
+}
+
+model Tenants {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(150)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users UserTenants[]
+}
+
+model UserTenants {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  tenantId  Int
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+
+  user   Users   @relation(fields: [userId], references: [id], onDelete: Restrict)
+  tenant Tenants @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+
+  @@unique([userId, tenantId])
+  @@index([tenantId])
 }

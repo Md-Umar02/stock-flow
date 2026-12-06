@@ -1,0 +1,197 @@
+
+import {
+  Injectable,
+} from '@nestjs/common';
+
+import { Prisma } from '@prisma/client';
+import { randomBytes } from 'crypto';
+import * as bcrypt from 'bcrypt';
+
+import { PrismaService } from '../../prisma/prisma.service';
+import { CreateUserDto } from './user-management.dto';
+import { CommonResponseDTO } from 'src/modules/common/common.dto';
+
+@Injectable()
+export class UserManagementService {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async createUser(
+    data: CreateUserDto,
+    loggedInUserId: number,
+  ): Promise<CommonResponseDTO> {
+    try {
+      const {
+        employeeId,
+        name,
+        email,
+        phoneNumber,
+        roleId,
+        tenantIds,
+        isActive = true,
+      } = data;
+
+      // Step 1: Check whether employee ID already exists
+      const existingEmployee = await this.prisma.users.findFirst({
+        where: {
+          email,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (existingEmployee) {
+        return {
+          status: false,
+          message: 'Employee ID already exists',
+        };
+      }
+
+      // Step 2: Check whether email already exists
+      const existingEmail = await this.prisma.users.findFirst({
+        where: {
+          email,
+        },
+        select: {
+          id: true,
+        },
+      });
+
+      if (existingEmail) {
+        return {
+          status: false,
+          message: 'Email already exists',
+        };
+      }
+
+      // Step 3: Validate the selected role
+      const roleDetails = await this.prisma.roles.findFirst({
+        where: {
+          id: roleId,
+        },
+        select: {
+          id: true,
+          name: true,
+        },
+      });
+
+      if (!roleDetails) {
+        return {
+          status: false,
+          message: 'Invalid or inactive role',
+        };
+      }
+
+      // Step 4: Validate tenant assignment
+      const isManager = roleDetails.name === 'MANAGER';
+
+      if (!isManager && tenantIds.length > 0) {
+        return {
+          status: false,
+          message: 'Only MANAGER users can be assigned to tenants',
+        };
+      }
+
+      if (isManager && tenantIds.length === 0) {
+        return {
+          status: false,
+          message: 'At least one tenant must be assigned to a MANAGER',
+        };
+      }
+
+      // Step 5: Validate that all selected tenants exist and are active
+      if (tenantIds.length > 0) {
+        const tenantDetails = await this.prisma.tenants.findMany({
+          where: {
+            id: {
+              in: tenantIds,
+            },
+            isActive: true,
+          },
+          select: {
+            id: true,
+          },
+        });
+
+        if (tenantDetails.length !== tenantIds.length) {
+          return {
+            status: false,
+            message: 'One or more tenants are invalid or inactive',
+          };
+        }
+      }
+
+      // Step 6: Generate temporary password
+      const temporaryPassword = randomBytes(12).toString('base64url');
+
+      // Step 7: Hash the password
+      const passwordHash = await bcrypt.hash(temporaryPassword, 12);
+
+      // Step 8: Perform all database writes in one transaction
+      const userDetails = await this.prisma.$transaction(
+        async (tx) => {
+          const user = await tx.users.create({
+            data: {
+              name,
+              email,
+              passwordHash,
+              isActive,
+              mustChangePassword: true,
+              createdBy: loggedInUserId,
+            },
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              isActive: true,
+              mustChangePassword: true,
+            },
+          });
+
+          // Create user-role relationship
+          await tx.userRoles.create({
+            data: {
+              userId: user.id,
+              roleId,
+              isActive: 1,
+            },
+          });
+
+          // Create tenant memberships for MANAGER
+          if (isManager) {
+            await tx.userTenants.createMany({
+              data: tenantIds.map((tenantId) => ({
+                userId: user.id,
+                tenantId,
+                isActive: true,
+              })),
+            });
+          }
+
+          return user;
+        },
+      );
+
+      // Step 9: Return success response
+      return {
+        status: true,
+        message: 'User created successfully',
+        data: {
+          ...userDetails,
+          role: roleDetails.name,
+          tenantIds: isManager ? tenantIds : [],
+          temporaryPassword,
+        },
+      };
+
+    } catch (error) {
+      // Handle unique constraint errors
+    //   this.logger.error
+
+      return {
+        status: false,
+        message: 'Failed to create user',
+      };
+    }
+  }
+}

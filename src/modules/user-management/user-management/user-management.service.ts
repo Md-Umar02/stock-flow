@@ -33,7 +33,7 @@ export class UserManagementService {
       // Step 1: Check whether employee ID already exists
       const existingEmployee = await this.prisma.users.findFirst({
         where: {
-          email,
+          employeeId,
         },
         select: {
           id: true,
@@ -132,17 +132,21 @@ export class UserManagementService {
         async (tx) => {
           const user = await tx.users.create({
             data: {
+              employeeId,
               name,
               email,
+              phoneNumber,
               passwordHash,
               isActive,
               mustChangePassword: true,
-              createdBy: loggedInUserId,
+              createdBy: loggedInUserId
             },
             select: {
               id: true,
+              employeeId: true,
               name: true,
               email: true,
+              phoneNumber: true,
               isActive: true,
               mustChangePassword: true,
             },

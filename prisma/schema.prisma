@@ -19,6 +19,8 @@ model Users {
   id                 Int       @id @default(autoincrement())
   name               String    @db.VarChar(150)
   email              String    @unique @db.VarChar(150)
+  employeeId         String    @unique @db.VarChar(150)
+  phoneNumber        String?    @unique @db.VarChar(150)
   passwordHash       String    @db.VarChar(255)
   isActive           Boolean   @default(true)
   mustChangePassword Boolean   @default(true)
@@ -28,7 +30,7 @@ model Users {
   updatedAt          DateTime  @updatedAt
 
   userRoles   UserRoles[]
-  UserTenants UserTenants[]
+  userTenants UserTenants[]
 }
 
 model Roles {

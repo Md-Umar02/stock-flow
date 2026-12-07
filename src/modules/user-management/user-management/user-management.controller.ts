@@ -13,7 +13,7 @@ export class UserManagementController {
     @Body() data: CreateUserDto,
     @Req() req: any,
   ): Promise<CommonResponseDTO> {
-    return this.userManagementService.createUser(data, req.user.id);
+    return this.userManagementService.createUser(data, 1);
   }
 }
 

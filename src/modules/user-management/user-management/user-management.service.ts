@@ -10,6 +10,10 @@ import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../../prisma/prisma.service';
 import { CreateUserDto } from './user-management.dto';
 import { CommonResponseDTO } from 'src/modules/common/common.dto';
+import {
+  CREATE_USER_MESSAGES,
+  USER_ROLE_NAMES,
+} from './user-management.constant';
 
 @Injectable()
 export class UserManagementService {
@@ -43,7 +47,7 @@ export class UserManagementService {
       if (existingEmployee) {
         return {
           status: false,
-          message: 'Employee ID already exists',
+          message: CREATE_USER_MESSAGES.EMPLOYEE_ID_EXISTS,
         };
       }
 
@@ -60,7 +64,7 @@ export class UserManagementService {
       if (existingEmail) {
         return {
           status: false,
-          message: 'Email already exists',
+          message: CREATE_USER_MESSAGES.EMAIL_EXISTS,
         };
       }
 
@@ -78,24 +82,24 @@ export class UserManagementService {
       if (!roleDetails) {
         return {
           status: false,
-          message: 'Invalid or inactive role',
+          message: CREATE_USER_MESSAGES.INVALID_ROLE,
         };
       }
 
       // Step 4: Validate tenant assignment
-      const isManager = roleDetails.name === 'MANAGER';
+      const isManager = roleDetails.name === USER_ROLE_NAMES.MANAGER;
 
       if (!isManager && tenantIds.length > 0) {
         return {
           status: false,
-          message: 'Only MANAGER users can be assigned to tenants',
+          message: CREATE_USER_MESSAGES.TENANTS_ONLY_FOR_MANAGERS,
         };
       }
 
       if (isManager && tenantIds.length === 0) {
         return {
           status: false,
-          message: 'At least one tenant must be assigned to a MANAGER',
+          message: CREATE_USER_MESSAGES.MANAGER_REQUIRES_TENANT,
         };
       }
 
@@ -116,7 +120,7 @@ export class UserManagementService {
         if (tenantDetails.length !== tenantIds.length) {
           return {
             status: false,
-            message: 'One or more tenants are invalid or inactive',
+            message: CREATE_USER_MESSAGES.INVALID_TENANTS,
           };
         }
       }
@@ -179,7 +183,7 @@ export class UserManagementService {
       // Step 9: Return success response
       return {
         status: true,
-        message: 'User created successfully',
+        message: CREATE_USER_MESSAGES.SUCCESS,
         data: {
           ...userDetails,
           role: roleDetails.name,
@@ -194,7 +198,7 @@ export class UserManagementService {
 
       return {
         status: false,
-        message: 'Failed to create user',
+        message: CREATE_USER_MESSAGES.FAILURE,
       };
     }
   }

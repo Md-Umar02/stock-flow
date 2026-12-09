@@ -17,3 +17,8 @@ export const COMMON_ROLES = {
   STAFF: 'staff',
   FINANCE: 'finance', 
 }
+
+export enum ORDER_BY {
+  ASC ='asc',
+  DESC = 'desc',
+}

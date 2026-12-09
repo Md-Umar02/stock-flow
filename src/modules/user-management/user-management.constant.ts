@@ -9,3 +9,8 @@ export const CREATE_USER_MESSAGES = {
 	FAILURE: 'Failed to create user',
 } as const;
 
+export const GET_USERS_MESSAGES = {
+	SUCCESS: 'Users retrieved successfully',
+	FAILURE: 'Failed to retrieve users',
+} as const;
+

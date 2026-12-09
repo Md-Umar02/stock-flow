@@ -8,17 +8,80 @@ import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
 
 import { CreateUserDto } from './user-management.dto';
-import { CommonResponseDTO } from 'src/modules/common/common.dto';
+import { CommonResponseDTO } from '../common/common.dto';
 import {
-  CREATE_USER_MESSAGES
+  CREATE_USER_MESSAGES,
+  GET_USERS_MESSAGES,
 } from './user-management.constant';
 import { PrismaService } from '../prisma/prisma.service';
-import { COMMON_MESSAGES, COMMON_ROLES } from '../common/common.constants';
-import { ApiLogger } from 'src/logger/logger.service';
+import { COMMON_MESSAGES, COMMON_ROLES, ORDER_BY } from '../common/common.constants';
+import { ApiLogger } from '../../logger/logger.service';
 
 @Injectable()
 export class UserManagementService {
   constructor(private readonly prisma: PrismaService, private readonly logger: ApiLogger) {}
+
+  async getUsers(): Promise<CommonResponseDTO> {
+    try {
+      const users = await this.prisma.users.findMany({
+        select: {
+          id: true,
+          employeeId: true,
+          name: true,
+          email: true,
+          phoneNumber: true,
+          isActive: true,
+          mustChangePassword: true,
+          createdAt: true,
+          updatedAt: true,
+          userRoles: {
+            where: { isActive: 1 },
+            select: {
+              role: {
+                select: {
+                  id: true,
+                  titleKey: true,
+                  displayName: true,
+                },
+              },
+            },
+          },
+          userTenants: {
+            where: { isActive: true },
+            select: {
+              tenant: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+          },
+        },
+        orderBy: {
+          id: ORDER_BY.DESC
+        }
+      });
+
+      return {
+        status: true,
+        message: GET_USERS_MESSAGES.SUCCESS,
+        data: users.map(({ userRoles, userTenants, ...user }) => ({
+          ...user,
+          roles: userRoles.map(({ role }) => role),
+          tenants: userTenants.map(({ tenant }) => tenant),
+        })),
+      };
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      this.logger.error(`${GET_USERS_MESSAGES.FAILURE} ${errorMessage}`);
+
+      return {
+        status: false,
+        message: COMMON_MESSAGES.INTERNAL_SERVER_ERROR,
+      };
+    }
+  }
 
   async createUser(
     data: CreateUserDto,

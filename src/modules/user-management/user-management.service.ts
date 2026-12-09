@@ -7,17 +7,18 @@ import { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
 
-import { PrismaService } from '../../prisma/prisma.service';
 import { CreateUserDto } from './user-management.dto';
 import { CommonResponseDTO } from 'src/modules/common/common.dto';
 import {
-  CREATE_USER_MESSAGES,
-  USER_ROLE_NAMES,
+  CREATE_USER_MESSAGES
 } from './user-management.constant';
+import { PrismaService } from '../prisma/prisma.service';
+import { COMMON_MESSAGES, COMMON_ROLES } from '../common/common.constants';
+import { ApiLogger } from 'src/logger/logger.service';
 
 @Injectable()
 export class UserManagementService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly logger: ApiLogger) {}
 
   async createUser(
     data: CreateUserDto,
@@ -75,7 +76,8 @@ export class UserManagementService {
         },
         select: {
           id: true,
-          name: true,
+          titleKey: true,
+          displayName: true,
         },
       });
 
@@ -87,7 +89,7 @@ export class UserManagementService {
       }
 
       // Step 4: Validate tenant assignment
-      const isManager = roleDetails.name === USER_ROLE_NAMES.MANAGER;
+      const isManager = roleDetails.titleKey === COMMON_ROLES.MANAGER;
 
       if (!isManager && tenantIds.length > 0) {
         return {
@@ -186,19 +188,18 @@ export class UserManagementService {
         message: CREATE_USER_MESSAGES.SUCCESS,
         data: {
           ...userDetails,
-          role: roleDetails.name,
+          role: roleDetails.displayName,
           tenantIds: isManager ? tenantIds : [],
           temporaryPassword,
         },
       };
 
-    } catch (error) {
-      // Handle unique constraint errors
-    //   this.logger.error
+    } catch (error: any) {
+      this.logger.error(`${CREATE_USER_MESSAGES.FAILURE} ${error.message}`)
 
       return {
         status: false,
-        message: CREATE_USER_MESSAGES.FAILURE,
+        message: COMMON_MESSAGES.INTERNAL_SERVER_ERROR,
       };
     }
   }

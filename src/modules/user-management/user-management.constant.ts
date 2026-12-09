@@ -9,6 +9,3 @@ export const CREATE_USER_MESSAGES = {
 	FAILURE: 'Failed to create user',
 } as const;
 
-export const USER_ROLE_NAMES = {
-	MANAGER: 'MANAGER',
-} as const;

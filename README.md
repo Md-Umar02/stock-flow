@@ -31,6 +31,19 @@
 $ npm install
 ```
 
+## Create the first administrator
+
+Copy `.env.example` to `.env` if you have not already, preserve your existing `DATABASE_URL`, and set `JWT_SECRET` plus the four `ADMIN_*` values. Use a unique email and employee ID. The admin password must be at least 8 characters and include uppercase and lowercase letters, a number, and a special character; bcrypt accepts at most 72 UTF-8 bytes.
+
+Run the one-time seed after the database migrations have been applied:
+
+```bash
+npx prisma migrate deploy
+npm run seed:admin
+```
+
+The seed hashes the password, creates the `admin` role if needed, and assigns it to the new user. It refuses to modify an account if the email or employee ID already exists. The configured password is not printed. Keep `.env` private and remove the `ADMIN_PASSWORD` value after seeding. You can then log in through `POST /api/auth/login` using the configured email and password.
+
 ## Compile and run the project
 
 ```bash

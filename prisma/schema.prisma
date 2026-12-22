@@ -3,53 +3,60 @@ generator client {
 }
 
 datasource db {
-  provider = "mysql"
-  url      = env("DATABASE_URL")
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
 }
 
 model Category {
   id          Int      @id @default(autoincrement())
   name        String   @unique @db.VarChar(100)
-  description String?
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  description String?  @db.VarChar(191)
+  createdAt   DateTime @default(now()) @map("createdat")
+  updatedAt   DateTime @updatedAt @map("updatedat")
+
+  @@map("category")
 }
 
 model Users {
   id                 Int       @id @default(autoincrement())
   name               String    @db.VarChar(150)
   email              String    @unique @db.VarChar(150)
-  employeeId         String    @unique @db.VarChar(150)
-  phoneNumber        String?    @unique @db.VarChar(150)
-  passwordHash       String    @db.VarChar(255)
-  isActive           Boolean   @default(true)
-  mustChangePassword Boolean   @default(true)
-  passwordChangedAt  DateTime?
-  createdBy          Int?
-  createdAt          DateTime  @default(now())
-  updatedAt          DateTime  @updatedAt
+  employeeId         String    @unique @map("employeeid") @db.VarChar(150)
+  phoneNumber        String?   @unique @map("phonenumber") @db.VarChar(150)
+  passwordHash       String    @map("passwordhash") @db.VarChar(255)
+  isActive           Boolean   @default(true) @map("isactive")
+  mustChangePassword Boolean   @default(true) @map("mustchangepassword")
+  passwordChangedAt  DateTime? @map("passwordchangedat")
+  createdBy          Int?      @map("createdby")
+  createdAt          DateTime  @default(now()) @map("createdat")
+  updatedAt          DateTime  @updatedAt @map("updatedat")
 
   userRoles   UserRoles[]
   userTenants UserTenants[]
+
+  @@map("users")
 }
 
 model Roles {
   id          Int      @id @default(autoincrement())
-  titleKey    String   @unique @db.VarChar(50)
-  displayName String   @unique @db.VarChar(50)
+  titleKey    String   @unique @map("titlekey") @db.VarChar(50)
+  displayName String   @unique @map("displayname") @db.VarChar(50)
   description String?  @db.VarChar(255)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  createdAt   DateTime @default(now()) @map("createdat")
+  updatedAt   DateTime @updatedAt @map("updatedat")
 
   userRoles UserRoles[]
+
+  @@map("roles")
 }
 
 model UserRoles {
   id         Int      @id @default(autoincrement())
-  userId     Int
-  roleId     Int
-  assignedAt DateTime @default(now())
-  isActive   Int      @default(1) @db.UnsignedTinyInt
+  userId     Int      @map("userid")
+  roleId     Int      @map("roleid")
+  assignedAt DateTime @default(now()) @map("assignedat")
+  isActive   Int      @default(1) @map("isactive") @db.SmallInt
 
   user Users @relation(fields: [userId], references: [id], onDelete: Restrict)
   role Roles @relation(fields: [roleId], references: [id], onDelete: Restrict)
@@ -57,28 +64,32 @@ model UserRoles {
   @@unique([userId, roleId])
   @@index([userId])
   @@index([roleId])
+  @@map("userroles")
 }
 
 model Tenants {
   id        Int      @id @default(autoincrement())
   name      String   @db.VarChar(150)
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  isActive  Boolean  @default(true) @map("isactive")
+  createdAt DateTime @default(now()) @map("createdat")
+  updatedAt DateTime @updatedAt @map("updatedat")
 
   users UserTenants[]
+
+  @@map("tenants")
 }
 
 model UserTenants {
   id        Int      @id @default(autoincrement())
-  userId    Int
-  tenantId  Int
-  isActive  Boolean  @default(true)
-  createdAt DateTime @default(now())
+  userId    Int      @map("userid")
+  tenantId  Int      @map("tenantid")
+  isActive  Boolean  @default(true) @map("isactive")
+  createdAt DateTime @default(now()) @map("createdat")
 
   user   Users   @relation(fields: [userId], references: [id], onDelete: Restrict)
   tenant Tenants @relation(fields: [tenantId], references: [id], onDelete: Restrict)
 
   @@unique([userId, tenantId])
   @@index([tenantId])
+  @@map("usertenants")
 }

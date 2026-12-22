@@ -1,0 +1,3 @@
+[mcp_servers.stock-flow-db]
+command = "node"
+args = ["scripts/stock-flow-mcp.mjs"]

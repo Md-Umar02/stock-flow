@@ -29,16 +29,38 @@
 
 ```bash
 $ npm install
+$ npx prisma generate
 ```
+
+## Connect to Supabase
+
+Set `DATABASE_URL` and `DIRECT_URL` in your private `.env` using the Supabase Connect panel and the placeholders in `.env.example`. Both URLs target the `postgres` database with `schema=stock_flow`. Use the session pooler on port 5432 for the long-running NestJS app and Prisma CLI. The direct connection is also suitable for `DIRECT_URL` when reachable. Download the Supabase CA from Database Settings. The application and admin seed use Prisma's PostgreSQL adapter, which reads `sslrootcert` relative to the working directory. Prisma 6 CLI reads `sslcert` relative to `prisma/schema.prisma`. Absolute certificate paths work for both clients.
+
+### Existing DBeaver import
+
+The read-only audit found all six expected tables and 38 columns in `stock_flow`. The import omitted six primary keys, four foreign keys, eight unique indexes, three secondary indexes, six ID sequences, and 11 non-ID defaults. Seven required text columns were nullable. Four Boolean fields were imported as integers. The audit found zero exact duplicate key groups, foreign key orphans, nulls in required text columns, invalid flag values, or sub-millisecond timestamps.
+
+`prisma/supabase-import-repair.sql` is the one-time patch for that import. Review it against the live target, pause writers for the cutover, and apply it as a single transaction after approval. It retains the lowercase table and column names and preserves imported IDs. After verifying the repaired schema and sequence state, record the baseline with `npx prisma migrate resolve --applied 0_init_postgresql`. This step writes Prisma migration history and requires approval. Run `npx prisma migrate deploy` for subsequent migrations once the baseline is recorded.
+
+The SQL uses a case- and accent-insensitive ICU collation for the six unique text fields used in identity and uniqueness checks. PostgreSQL ICU and MySQL's `utf8mb4_unicode_ci` can differ on trailing spaces and some Unicode equivalences. The original MySQL SQL and migration lock are archived in `prisma/migrations-mysql`.
+
+### Empty PostgreSQL database
+
+Run `npx prisma migrate deploy` with URLs for the empty PostgreSQL target to create the schema and initial reference data. The baseline creates the original starter roles and sample tenants using lowercase role keys, as expected by the backend.
+
+## Local database MCP
+
+The `stock-flow-db` MCP server provides `list_tables`, `describe_table`, and `read_rows` for the six application tables in `stock_flow`. The tools use read-only PostgreSQL transactions. Row previews are capped at 50 and exclude user credentials and contact fields.
+
+Install the development dependencies, place the Supabase CA at `prisma/prod-ca-2021.crt`, and open a trusted Codex session from the repository root. The project configuration in `.codex/config.toml` registers the tool. The server reads the repository's private `.env`. Set `STOCK_FLOW_MCP_DATABASE_URL` to use an existing read-only database role. Otherwise, it uses `DATABASE_URL`. The MCP registration stores only the launcher and script path.
 
 ## Create the first administrator
 
-Copy `.env.example` to `.env` if you have not already, preserve your existing `DATABASE_URL`, and set `JWT_SECRET` plus the four `ADMIN_*` values. Use a unique email and employee ID. The admin password must be at least 8 characters and include uppercase and lowercase letters, a number, and a special character; bcrypt accepts at most 72 UTF-8 bytes.
+In your private `.env`, set `JWT_SECRET` and the four `ADMIN_*` values. Use a unique email and employee ID. The admin password must be at least 8 characters and include uppercase and lowercase letters, a number, and a special character; bcrypt accepts at most 72 UTF-8 bytes.
 
 Run the one-time seed after the database migrations have been applied:
 
 ```bash
-npx prisma migrate deploy
 npm run seed:admin
 ```
 

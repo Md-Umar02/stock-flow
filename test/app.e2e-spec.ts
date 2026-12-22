@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
-import request from 'supertest';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import * as request from 'supertest';
 import { App } from 'supertest/types';
 import { AppModule } from '../src/app/app.module';
 
@@ -16,11 +17,17 @@ describe('AppController (e2e)', () => {
     await app.init();
   });
 
-  it('/ (GET)', () => {
-    return request(app.getHttpServer())
-      .get('/')
-      .expect(200)
-      .expect('Hello World!');
+  it('rejects unauthenticated GET /', () => {
+    return request(app.getHttpServer()).get('/').expect(401);
+  });
+
+  it('advertises bearer authentication for fetching users', () => {
+    const config = new DocumentBuilder().addBearerAuth().build();
+    const document = SwaggerModule.createDocument(app, config);
+
+    expect(document.paths['/user-management/fetch'].get?.security).toEqual([
+      { bearer: [] },
+    ]);
   });
 
   afterEach(async () => {

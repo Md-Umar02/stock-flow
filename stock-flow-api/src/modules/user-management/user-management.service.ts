@@ -21,6 +21,23 @@ import { ApiLogger } from '../../logger/logger.service';
 export class UserManagementService {
   constructor(private readonly prisma: PrismaService, private readonly logger: ApiLogger) {}
 
+  async getRoles(): Promise<CommonResponseDTO> {
+    const roles = await this.prisma.roles.findMany({
+      select: { id: true, titleKey: true, displayName: true },
+      orderBy: { displayName: 'asc' },
+    });
+    return { status: true, message: 'Roles retrieved successfully', data: roles };
+  }
+
+  async getCompanies(): Promise<CommonResponseDTO> {
+    const companies = await this.prisma.tenants.findMany({
+      where: { isActive: true },
+      select: { id: true, name: true },
+      orderBy: { name: 'asc' },
+    });
+    return { status: true, message: 'Companies retrieved successfully', data: companies };
+  }
+
   async getUsers(): Promise<CommonResponseDTO> {
     try {
       const users = await this.prisma.users.findMany({

@@ -1,0 +1,79 @@
+import { apiClient } from '../client';
+import { endpoints } from '../endpoints';
+import { roles } from '../../types/roles';
+import type { RoleKey } from '../../types/roles';
+
+export interface LoginRequest {
+  email: string;
+  password: string;
+}
+
+export interface LoginResult {
+  accessToken: string;
+  email: string;
+  roleKeys: RoleKey[];
+  mustChangePassword: boolean;
+}
+
+type LoginResponse = Omit<LoginResult, 'roleKeys'> & { roleKeys: unknown };
+
+export interface ChangeTemporaryPasswordRequest {
+  currentPassword: string;
+  newPassword: string;
+  confirmPassword: string;
+}
+
+interface AuthResponse<T = never> {
+  status: boolean;
+  message: string;
+  data?: T;
+}
+
+function assertSuccess(response: AuthResponse<unknown>) {
+  if (typeof response?.status !== 'boolean' || typeof response.message !== 'string') {
+    throw new Error('StockFlow returned an invalid authentication response.');
+  }
+  if (!response.status) {
+    throw new Error(response.message);
+  }
+}
+
+export async function login(request: LoginRequest, signal?: AbortSignal): Promise<LoginResult> {
+  const { data: response } = await apiClient.post<AuthResponse<LoginResponse>>(
+    endpoints.auth.login,
+    request,
+    {
+      headers: { Authorization: false },
+      signal,
+    },
+  );
+  assertSuccess(response);
+
+  const session = response.data;
+  if (
+    typeof session?.accessToken !== 'string' ||
+    !session.accessToken ||
+    typeof session.email !== 'string' ||
+    !session.email ||
+    !Array.isArray(session.roleKeys) ||
+    !session.roleKeys.every((role: unknown) => typeof role === 'string') ||
+    typeof session.mustChangePassword !== 'boolean'
+  ) {
+    throw new Error('StockFlow returned an invalid session.');
+  }
+  const roleKeys: readonly string[] = session.roleKeys;
+  return { ...session, roleKeys: Object.values(roles).filter((role) => roleKeys.includes(role)) };
+}
+
+export async function changeTemporaryPassword(
+  request: ChangeTemporaryPasswordRequest,
+  signal?: AbortSignal,
+) {
+  const { data: response } = await apiClient.post<AuthResponse>(
+    endpoints.auth.changeTemporaryPassword,
+    request,
+    { signal },
+  );
+  assertSuccess(response);
+  return response.message;
+}

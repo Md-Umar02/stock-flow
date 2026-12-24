@@ -3,6 +3,7 @@ import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
 import { CommonResponseDTO } from '../common/common.dto';
+import { activeRoleSelection } from './authenticated-user';
 import { LoginDto } from './dto/login.dto';
 import { ChangeTemporaryPasswordDto } from './dto/change-temporary-password.dto';
 
@@ -11,7 +12,18 @@ export class AuthService {
   constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService) {}
 
   async login(data: LoginDto): Promise<CommonResponseDTO> {
-    const user = await this.prisma.users.findUnique({ where: { email: data.email }, select: { id: true, passwordHash: true, isActive: true, mustChangePassword: true, passwordChangedAt: true } });
+    const user = await this.prisma.users.findUnique({
+      where: { email: data.email },
+      select: {
+        id: true,
+        email: true,
+        passwordHash: true,
+        isActive: true,
+        mustChangePassword: true,
+        passwordChangedAt: true,
+        userRoles: activeRoleSelection,
+      },
+    });
     if (!user || !user.isActive || !(await bcrypt.compare(data.password, user.passwordHash))) {
       return { status: false, message: 'Invalid email or password' };
     }
@@ -20,7 +32,16 @@ export class AuthService {
       mustChangePassword: user.mustChangePassword,
       passwordChangedAt: user.passwordChangedAt?.toISOString() ?? null,
     });
-    return { status: true, message: 'Login successful', data: { accessToken, mustChangePassword: user.mustChangePassword } };
+    return {
+      status: true,
+      message: 'Login successful',
+      data: {
+        accessToken,
+        email: user.email,
+        mustChangePassword: user.mustChangePassword,
+        roleKeys: user.mustChangePassword ? [] : user.userRoles.map(({ role }) => role.titleKey),
+      },
+    };
   }
 
   async changeTemporaryPassword(data: ChangeTemporaryPasswordDto, loggedInUserId: number): Promise<CommonResponseDTO> {

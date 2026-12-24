@@ -1,4 +1,4 @@
-import { Body, Controller, Post, Req, SetMetadata } from '@nestjs/common';
+import { Body, Controller, Header, Post, Req, SetMetadata } from '@nestjs/common';
 import { ApiBearerAuth, ApiBadRequestResponse, ApiOkResponse, ApiOperation, ApiTags, ApiUnauthorizedResponse } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { ChangeTemporaryPasswordDto } from './dto/change-temporary-password.dto';
@@ -13,6 +13,7 @@ export class AuthController {
 
   @Post('login')
   @Public()
+  @Header('Cache-Control', 'no-store')
   @ApiOperation({ summary: 'Log in and receive a normal or restricted JWT' })
   @ApiOkResponse({ description: 'Login result; temporary-password users receive mustChangePassword=true' })
   async login(@Body() data: LoginDto): Promise<CommonResponseDTO> {

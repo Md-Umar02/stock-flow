@@ -92,6 +92,16 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+### Verify one onboarding email in Mailtrap Sandbox
+
+1. In the local API's private `.env`, use the SMTP settings from a Mailtrap **Email Sandbox** inbox. Set `SMTP_FROM` to a sender address, `EMAIL_ENABLED=true`, and `FRONTEND_URL` to the frontend origin. Start the API with `npm run start:dev`. Keep this configuration separate from live email delivery.
+2. Open Swagger at `http://localhost:3000/api-docs`, or use Postman with `http://localhost:3000` as the base URL. Log in as an administrator with `POST /api/auth/login` and use the returned token as a bearer token.
+3. Use `GET /api/user-management/roles` to look up the Staff role ID. Send **one** `POST /api/user-management/save` with that `roleId`, an unused `employeeId`, a `name`, a unique dummy `email` such as `sandbox-onboarding-01@example.com`, `tenantIds: []`, and `isActive: true`.
+4. Check for `status: true` and `data.emailDeliveryStatus: "ACCEPTED"`. Open the message in the Mailtrap inbox to verify the recipient, role, login link, and temporary credentials. SMTP acceptance records submission. Inbox inspection confirms sandbox arrival.
+5. Sign in from the email link. Confirm the first-login password change is required. To exercise it via API, log in with the temporary credentials, use the restricted bearer token for `POST /api/auth/change-temporary-password` with `currentPassword`, `newPassword`, and `confirmPassword`, then log in again with the new password.
+
+If the create response reports `FAILED` or `SKIPPED`, the account was created. Check the sandbox configuration and API logs before any further testing. Submitting the same create request again hits duplicate validation.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

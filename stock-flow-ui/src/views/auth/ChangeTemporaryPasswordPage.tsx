@@ -1,4 +1,13 @@
-import { Alert, Button, Stack, TextField, Typography } from '@mui/material';
+import {
+  Alert,
+  Button,
+  IconButton,
+  InputAdornment,
+  Stack,
+  SvgIcon,
+  TextField,
+  Typography,
+} from '@mui/material';
 import { useState } from 'react';
 import type { FormEvent, SubmitEvent } from 'react';
 import { changeTemporaryPassword } from '../../api/auth/authApi';
@@ -16,6 +25,9 @@ const passwordFields = [
 
 export function ChangeTemporaryPasswordPage() {
   const [fieldErrors, setFieldErrors] = useState<PasswordErrors>({});
+  const [visiblePasswords, setVisiblePasswords] = useState<
+    Partial<Record<(typeof passwordFields)[number]['name'], boolean>>
+  >({});
   const { pending, error, submit, clearError } = useSubmission();
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
@@ -71,14 +83,45 @@ export function ChangeTemporaryPasswordPage() {
         {passwordFields.map(({ name, label, autoComplete }) => (
           <TextField
             key={name}
+            id={name}
             name={name}
             label={label}
             autoComplete={autoComplete}
             autoFocus={name === 'currentPassword'}
-            type="password"
+            type={visiblePasswords[name] ? 'text' : 'password'}
             fullWidth
             required
             disabled={pending}
+            slotProps={{
+              input: {
+                endAdornment: (
+                  <InputAdornment position="end">
+                    <IconButton
+                      type="button"
+                      edge="end"
+                      disabled={pending}
+                      aria-label={`${visiblePasswords[name] ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
+                      aria-controls={name}
+                      onMouseDown={(event) => event.preventDefault()}
+                      onClick={() =>
+                        setVisiblePasswords((previous) => ({
+                          ...previous,
+                          [name]: !previous[name],
+                        }))
+                      }
+                    >
+                      <SvgIcon aria-hidden="true">
+                        <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                          <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                          <circle cx="12" cy="12" r="2.5" />
+                          {visiblePasswords[name] && <path d="m3 3 18 18" />}
+                        </g>
+                      </SvgIcon>
+                    </IconButton>
+                  </InputAdornment>
+                ),
+              },
+            }}
             error={Boolean(fieldErrors[name])}
             helperText={
               fieldErrors[name] ??

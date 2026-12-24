@@ -1,32 +1,43 @@
+import { Injectable } from '@nestjs/common';
 
-import {
-  Injectable,
-} from '@nestjs/common';
-
-import { Prisma } from '@prisma/client';
 import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
 
 import { CreateUserDto } from './user-management.dto';
 import { CommonResponseDTO } from '../common/common.dto';
 import {
+  CREATE_USER_EMAIL_MESSAGES,
   CREATE_USER_MESSAGES,
   GET_USERS_MESSAGES,
 } from './user-management.constant';
 import { PrismaService } from '../prisma/prisma.service';
-import { COMMON_MESSAGES, COMMON_ROLES, ORDER_BY } from '../common/common.constants';
+import {
+  COMMON_MESSAGES,
+  COMMON_ROLES,
+  ORDER_BY,
+} from '../common/common.constants';
 import { ApiLogger } from '../../logger/logger.service';
+import { EmailService } from '../email/email.service';
+import type { EmailDeliveryStatus } from '../email/interfaces/email-options.interface';
 
 @Injectable()
 export class UserManagementService {
-  constructor(private readonly prisma: PrismaService, private readonly logger: ApiLogger) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly logger: ApiLogger,
+    private readonly emailService: EmailService,
+  ) {}
 
   async getRoles(): Promise<CommonResponseDTO> {
     const roles = await this.prisma.roles.findMany({
       select: { id: true, titleKey: true, displayName: true },
       orderBy: { displayName: 'asc' },
     });
-    return { status: true, message: 'Roles retrieved successfully', data: roles };
+    return {
+      status: true,
+      message: 'Roles retrieved successfully',
+      data: roles,
+    };
   }
 
   async getCompanies(): Promise<CommonResponseDTO> {
@@ -35,7 +46,11 @@ export class UserManagementService {
       select: { id: true, name: true },
       orderBy: { name: 'asc' },
     });
-    return { status: true, message: 'Companies retrieved successfully', data: companies };
+    return {
+      status: true,
+      message: 'Companies retrieved successfully',
+      data: companies,
+    };
   }
 
   async getUsers(): Promise<CommonResponseDTO> {
@@ -76,8 +91,8 @@ export class UserManagementService {
           },
         },
         orderBy: {
-          id: ORDER_BY.DESC
-        }
+          id: ORDER_BY.DESC,
+        },
       });
 
       return {
@@ -90,7 +105,8 @@ export class UserManagementService {
         })),
       };
     } catch (error: unknown) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
+      const errorMessage =
+        error instanceof Error ? error.message : String(error);
       this.logger.error(`${GET_USERS_MESSAGES.FAILURE} ${errorMessage}`);
 
       return {
@@ -214,63 +230,74 @@ export class UserManagementService {
       const passwordHash = await bcrypt.hash(temporaryPassword, 12);
 
       // Step 8: Perform all database writes in one transaction
-      const userDetails = await this.prisma.$transaction(
-        async (tx) => {
-          const user = await tx.users.create({
-            data: {
-              employeeId,
-              name,
-              email,
-              phoneNumber,
-              passwordHash,
-              isActive,
-              mustChangePassword: true,
-              createdBy: loggedInUserId
-            },
-            select: {
-              id: true,
-              employeeId: true,
-              name: true,
-              email: true,
-              phoneNumber: true,
-              isActive: true,
-              mustChangePassword: true,
-            },
-          });
+      const userDetails = await this.prisma.$transaction(async (tx) => {
+        const user = await tx.users.create({
+          data: {
+            employeeId,
+            name,
+            email,
+            phoneNumber,
+            passwordHash,
+            isActive,
+            mustChangePassword: true,
+            createdBy: loggedInUserId,
+          },
+          select: {
+            id: true,
+            employeeId: true,
+            name: true,
+            email: true,
+            phoneNumber: true,
+            isActive: true,
+            mustChangePassword: true,
+          },
+        });
 
-          // Create user-role relationship
-          await tx.userRoles.create({
-            data: {
+        // Create user-role relationship
+        await tx.userRoles.create({
+          data: {
+            userId: user.id,
+            roleId,
+            isActive: 1,
+          },
+        });
+
+        // Create tenant memberships for MANAGER
+        if (isManager) {
+          await tx.userTenants.createMany({
+            data: tenantIds.map((tenantId) => ({
               userId: user.id,
-              roleId,
-              isActive: 1,
-            },
+              tenantId,
+              isActive: true,
+            })),
           });
+        }
 
-          // Create tenant memberships for MANAGER
-          if (isManager) {
-            await tx.userTenants.createMany({
-              data: tenantIds.map((tenantId) => ({
-                userId: user.id,
-                tenantId,
-                isActive: true,
-              })),
-            });
-          }
+        return user;
+      });
 
-          return user;
-        },
-      );
+      // Submit email only after the transaction has committed.
+      let emailDeliveryStatus: EmailDeliveryStatus = 'FAILED';
+      try {
+        const delivery = await this.emailService.sendWelcomeEmail({
+          name: userDetails.name,
+          email: userDetails.email,
+          temporaryPassword,
+          role: roleDetails.displayName,
+        });
+        emailDeliveryStatus = delivery.status;
+      } catch {
+        this.logger.error('Unexpected onboarding email failure');
+      }
 
-      // Step 9: Return success response
       return {
         status: true,
-        message: CREATE_USER_MESSAGES.SUCCESS,
+        message: CREATE_USER_EMAIL_MESSAGES[emailDeliveryStatus],
         data: {
           ...userDetails,
           role: roleDetails.displayName,
           tenantIds: isManager ? tenantIds : [],
-          temporaryPassword,
+          emailDeliveryStatus,
         },
       };
 

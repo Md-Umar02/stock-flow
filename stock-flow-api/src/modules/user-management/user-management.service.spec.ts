@@ -4,8 +4,13 @@ import { UserManagementService } from './user-management.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { ApiLogger } from '../../logger/logger.service';
 import { CreateUserDto } from './user-management.dto';
-import { CREATE_USER_MESSAGES } from './user-management.constant';
+import {
+  CREATE_USER_EMAIL_MESSAGES,
+  CREATE_USER_MESSAGES,
+} from './user-management.constant';
 import { COMMON_MESSAGES, COMMON_ROLES } from '../common/common.constants';
+import { EmailService } from '../email/email.service';
+import type { EmailDeliveryResult } from '../email/interfaces/email-options.interface';
 
 describe('UserManagementService', () => {
   let service: UserManagementService;
@@ -61,6 +66,12 @@ describe('UserManagementService', () => {
   const logger = {
     error: jest.fn(),
   };
+  const emailService = {
+    sendWelcomeEmail: jest.fn<
+      Promise<EmailDeliveryResult>,
+      Parameters<EmailService['sendWelcomeEmail']>
+    >(),
+  };
   const createUserData = (
     overrides: Partial<CreateUserDto> = {},
   ): CreateUserDto => ({
@@ -74,6 +85,7 @@ describe('UserManagementService', () => {
 
   beforeEach(async () => {
     jest.clearAllMocks();
+    emailService.sendWelcomeEmail.mockResolvedValue({ status: 'ACCEPTED' });
     prisma.users.findFirst.mockResolvedValue(null);
     prisma.roles.findFirst.mockResolvedValue({
       id: 2,
@@ -100,6 +112,7 @@ describe('UserManagementService', () => {
         UserManagementService,
         { provide: PrismaService, useValue: prisma },
         { provide: ApiLogger, useValue: logger },
+        { provide: EmailService, useValue: emailService },
       ],
     }).compile();
 
@@ -172,6 +185,7 @@ describe('UserManagementService', () => {
     expect(prisma.users.findFirst).toHaveBeenCalledTimes(2);
     expect(prisma.roles.findFirst).not.toHaveBeenCalled();
     expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(emailService.sendWelcomeEmail).not.toHaveBeenCalled();
   });
 
   it('should reject an invalid role', async () => {
@@ -233,26 +247,22 @@ describe('UserManagementService', () => {
     expect(prisma.$transaction).not.toHaveBeenCalled();
   });
 
-  it('should create a STAFF user with a hashed temporary password', async () => {
+  it('should submit the temporary password for the saved user after commit', async () => {
+    prisma.$transaction.mockImplementationOnce(async (callback) => {
+      const user = await callback(transaction);
+      expect(emailService.sendWelcomeEmail).not.toHaveBeenCalled();
+      return user;
+    });
+
     const response = await service.createUser(createUserData(), 99);
-    const responseData: unknown = response.data;
-
-    if (
-      typeof responseData !== 'object' ||
-      responseData === null ||
-      !('temporaryPassword' in responseData) ||
-      typeof responseData.temporaryPassword !== 'string'
-    ) {
-      throw new Error('Expected the response to include a temporary password');
-    }
-
     expect(response).toMatchObject({
       status: true,
-      message: CREATE_USER_MESSAGES.SUCCESS,
+      message: CREATE_USER_EMAIL_MESSAGES.ACCEPTED,
       data: {
         id: 10,
         role: 'Staff',
         tenantIds: [],
+        emailDeliveryStatus: 'ACCEPTED',
       },
     });
     expect(transaction.users.create).toHaveBeenCalledTimes(1);
@@ -261,13 +271,22 @@ describe('UserManagementService', () => {
     expect(userData.data.createdBy).toBe(99);
     expect(userData.data.isActive).toBe(true);
     expect(userData.data.mustChangePassword).toBe(true);
-    expect(userData.data.passwordHash).not.toBe(responseData.temporaryPassword);
+    expect(emailService.sendWelcomeEmail).toHaveBeenCalledTimes(1);
+    const [welcomeDetails] = emailService.sendWelcomeEmail.mock.calls[0];
+    expect(welcomeDetails).toMatchObject({
+      email: 'priya@example.com',
+      name: 'Priya Sharma',
+      role: 'Staff',
+    });
     await expect(
       bcrypt.compare(
-        responseData.temporaryPassword,
+        welcomeDetails.temporaryPassword,
         userData.data.passwordHash,
       ),
     ).resolves.toBe(true);
+    expect(response.data).not.toHaveProperty('temporaryPassword');
+    expect(response.data).not.toHaveProperty('passwordHash');
+    expect(logger.error).not.toHaveBeenCalled();
     expect(transaction.userRoles.create).toHaveBeenCalledWith({
       data: { userId: 10, roleId: 2, isActive: 1 },
     });
@@ -303,14 +322,33 @@ describe('UserManagementService', () => {
   });
 
   it('should return an internal error and log when the transaction fails', async () => {
-    prisma.$transaction.mockRejectedValue(new Error('database unavailable'));
+    prisma.$transaction.mockImplementationOnce(async (callback) => {
+      await callback(transaction);
+      throw new Error('database exception containing sensitive query details');
+    });
 
     await expect(service.createUser(createUserData(), 99)).resolves.toEqual({
       status: false,
       message: COMMON_MESSAGES.INTERNAL_SERVER_ERROR,
     });
-    expect(logger.error).toHaveBeenCalledWith(
-      `${CREATE_USER_MESSAGES.FAILURE} database unavailable`,
-    );
+    expect(logger.error).toHaveBeenCalledWith(CREATE_USER_MESSAGES.FAILURE);
+    expect(emailService.sendWelcomeEmail).not.toHaveBeenCalled();
   });
+
+  it.each(['FAILED', 'SKIPPED'] as const)(
+    'should preserve successful user creation when email delivery is %s',
+    async (status) => {
+      emailService.sendWelcomeEmail.mockResolvedValueOnce({ status });
+
+      await expect(
+        service.createUser(createUserData(), 99),
+      ).resolves.toMatchObject({
+        status: true,
+        message: CREATE_USER_EMAIL_MESSAGES[status],
+        data: { id: 10, emailDeliveryStatus: status },
+      });
+      expect(prisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(transaction.users.create).toHaveBeenCalledTimes(1);
+    },
+  );
 });

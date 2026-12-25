@@ -54,17 +54,17 @@ The `stock-flow-db` MCP server provides `list_tables`, `describe_table`, and `re
 
 Install the development dependencies, place the Supabase CA at `prisma/prod-ca-2021.crt`, and open a trusted Codex session from the repository root. The project configuration in `.codex/config.toml` registers the tool. The server reads the repository's private `.env`. Set `STOCK_FLOW_MCP_DATABASE_URL` to use an existing read-only database role. Otherwise, it uses `DATABASE_URL`. The MCP registration stores only the launcher and script path.
 
-## Create the first administrator
+## Seed the company administrators
 
-In your private `.env`, set `JWT_SECRET` and the four `ADMIN_*` values. Use a unique email and employee ID. The admin password must be at least 8 characters and include uppercase and lowercase letters, a number, and a special character; bcrypt accepts at most 72 UTF-8 bytes.
+In your private `.env`, set `JWT_SECRET` and the `COMPANY_A_ADMIN_*` and `COMPANY_B_ADMIN_*` values shown in `.env.example`. Use a distinct email and employee ID for each administrator. Each password must be at least 8 characters, fit within 72 UTF-8 bytes, and include uppercase and lowercase letters, a number, and a special character.
 
-Run the one-time seed after the database migrations have been applied:
+Run the seed after the database migrations have been applied and the two companies are active.
 
 ```bash
 npm run seed:admin
 ```
 
-The seed hashes the password, creates the `admin` role if needed, and assigns it to the new user. It refuses to modify an account if the email or employee ID already exists. The configured password is not printed. Keep `.env` private and remove the `ADMIN_PASSWORD` value after seeding. You can then log in through `POST /api/auth/login` using the configured email and password.
+The seed matches the two groups to the active tenants named `StockFlow Company A` and `StockFlow Company B`. It creates missing administrator accounts with a membership in their company. If both identifiers match an existing active ADMIN, it can add the matching membership and preserves that account's password. An identifier or membership conflict aborts both changes. Remove both password values from `.env` after seeding.
 
 ## Compile and run the project
 
@@ -101,6 +101,14 @@ $ npm run test:cov
 5. Sign in from the email link. Confirm the first-login password change is required. To exercise it via API, log in with the temporary credentials, use the restricted bearer token for `POST /api/auth/change-temporary-password` with `currentPassword`, `newPassword`, and `confirmPassword`, then log in again with the new password.
 
 If the create response reports `FAILED` or `SKIPPED`, the account was created. Check the sandbox configuration and API logs before any further testing. Submitting the same create request again hits duplicate validation.
+
+## Manager company access
+
+`GET /api/tenants/my-tenants` returns `{ status, message, data }`, where `data` contains the signed-in manager's active company assignments as `{ id, name, themeKey }`. The global JWT guard checks the current account, active roles and password-change restrictions. The tenant service requires both the membership and company to be active. The endpoint does not require a selected company.
+
+The forward migration `20261225123000_add_tenant_theme_key` adds a default theme key and maps the unambiguous sample company names from the PostgreSQL baseline. Resolve renamed or duplicate company names before assigning them a brand key. Run `prisma generate` after updating the Prisma schema.
+
+Future tenant-owned modules such as Products, Warehouses and Inventory must import `TenantsModule`, use `@UseGuards(TenantContextGuard)` on their tenant-owned endpoints, and pass `@CurrentTenantId()` to the service. The client sends `X-Tenant-Id` for these requests. The guard checks the manager's active membership and the active tenant. Use the validated ID to constrain every query and mutation, including lookups by record ID and inventory joins. Global Category and admin user-management routes keep their existing contracts.
 
 ## Deployment
 

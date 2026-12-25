@@ -17,15 +17,15 @@ The agreed rules below define intended behavior. Security and UI acceptance crit
 | USR-05 | Users may be active or inactive. Inactive users cannot authenticate or access protected functionality. |
 | USR-06 | Record the creating administrator using the authenticated identity, not a client-supplied creator ID. |
 | USR-07 | The system generates the initial temporary password; the administrator does not choose it. |
-| USR-08 | MANAGER creation requires at least one valid active tenant. Non-manager creation must not assign tenant memberships under the current policy. |
+| USR-08 | Every new account receives a membership in the creating ADMIN’s company. The API derives that company from exactly one active membership in an active company. |
 
 ## 3. Roles and permissions
 
 | Capability | ADMIN | MANAGER | STAFF |
 |---|---|---|---|
 | Create users and assign initial role | Yes | No | No |
-| Assign tenant memberships during manager creation | Yes | No | No |
-| Access tenant-scoped data | No | Assigned active tenants only | No |
+| Create users with a membership in their own company | Yes | No | No |
+| Access tenant-scoped business data | No | Assigned active tenants only | No |
 | Switch tenant | No | Yes, among authorized tenants | No |
 | Change own temporary password when required | Yes | Yes | Yes |
 
@@ -36,7 +36,7 @@ Roles are global, not tenant-specific. Use `Roles.titleKey` (ADMIN, MANAGER, STA
 | ID | Rule |
 |---|---|
 | TEN-01 | All tenants share one application, one API and one database/schema. |
-| TEN-02 | Only MANAGER can access and switch between assigned tenants. |
+| TEN-02 | Only MANAGER can switch between assigned tenants. ADMIN and STAFF cannot switch. |
 | TEN-03 | A manager may belong to multiple tenants through UserTenants. |
 | TEN-04 | Switching between authorized tenants should not require another login. |
 | TEN-05 | Duplicate user/tenant memberships are prohibited. |
@@ -51,14 +51,16 @@ Roles are global, not tenant-specific. Use `Roles.titleKey` (ADMIN, MANAGER, STA
 - The toggle selects one active tenant at a time, without logging out or reloading the entire application. All tenant-scoped reads, writes, counts, filters and exports must use that tenant context.
 - Keep the active tenant in shared Redux state. On switch, reset or partition tenant-specific state, invalidate outstanding requests and fetch the selected company's data. Never display previous-company data under the new company label.
 - Use the backend's verified tenant-context contract (header, token or other supported mechanism). The server must validate active manager role, membership and tenant on every scoped request, including direct record-ID access. Never trust the toggle as authorization.
-- Verify switching A to B and back, single-company membership, unauthorized tenant requests, and rapid switching with in-flight requests. Initial tenant selection and persistence across sessions remain implementation decisions to confirm.
+- Select the sole authorized company automatically. Managers with multiple assignments choose before company data loads. Clear the selection when the session ends.
+- Verify switching A to B and back, single-company membership, unauthorized tenant requests, and rapid switching with in-flight requests.
+- Each company has its own tenant-scoped ADMIN. An ADMIN can create users only for their own company. MANAGER users can access and switch between the companies they’re assigned to.
 
 ## 5. Authentication and first-login password change
 
 | ID | Rule |
 |---|---|
 | AUTH-01 | Generate a random temporary password when creating a user; store only its secure hash. |
-| AUTH-02 | Return the temporary password securely to the creating administrator once, for delivery to the user. Do not provide a later retrieval endpoint. |
+| AUTH-02 | Send the temporary password through the onboarding email. The creation response reports the email outcome without including the password. |
 | AUTH-03 | New users have mustChangePassword=true. |
 | AUTH-04 | A successful temporary-password login grants restricted access only to password change and logout if supported. |
 | AUTH-05 | The user must supply the current password, new password and confirmation. The authenticated identity determines the account. |
@@ -77,10 +79,10 @@ Implementation acceptance criteria: enforce these checks server-side, use the ba
 | Login | Email/password form, validation, pending state, failure feedback, redirect based on authenticated state | Verified login API |
 | Change temporary password | Current/new/confirm fields, validation, pending state, failure feedback, transition to normal login/session after success | Verified restricted-session and password-change API |
 | Application shell | Role-aware navigation, profile and logout; no protected content before auth initialization | Verified session contract |
-| Create user | ADMIN only; role selector; tenant multi-select only for MANAGER; validate required memberships; show generated password once after successful creation | Create-user API and role/tenant options |
-| User list | ADMIN-facing list if authorized; loading, empty and failure states | User-list API and permission confirmation |
+| Create user | ADMIN only; role selector and read-only company; report the onboarding email outcome | Create-user API and role/tenant options |
+| User list | ADMIN-facing list scoped to the administrator’s company; loading, empty and failure states | User-list API and permission confirmation |
 | Company toggle | MANAGER only; toggle between two assigned active companies in the header; clear previous tenant data on switch | Assigned-tenant and tenant-context contract |
-| Category management | List/create categories within authorized tenant context | Category APIs with verified tenant isolation |
+| Category management | List/create shared categories with globally unique names | Existing global Category APIs |
 
 Use React, TypeScript and Redux Toolkit for shared domain state. Keep password inputs and temporary password display in short-lived local state, not Redux or persistent storage. Disable repeat submissions while pending. Preserve ordinary form inputs after failures; clear sensitive values when no longer needed. Do not show success on an application-level failure. Do not implement unavailable endpoints by guessing their contracts.
 
@@ -97,7 +99,7 @@ Use React, TypeScript and Redux Toolkit for shared domain state. Keep password i
 
 ## 7. Data model context
 
-Core entities: Users, Roles, UserRoles, Tenants, UserTenants. UserRoles links users and global roles; UserTenants links users and tenants. The intended Category model is tenant-scoped, with uniqueness of category name within a tenant rather than globally. Different tenants may use the same category name. Verify the actual schema and API enforcement before exposing category management; the schema change was discussed but implementation is not confirmed here.
+Core entities: Users, Roles, UserRoles, Tenants, UserTenants. UserRoles links users and global roles. UserTenants links users and tenants. Category is shared across companies and its names are globally unique. Tenant-owned records, including future products and warehouses, use explicit tenant ownership.
 
 The repository's actual Prisma schema and API DTOs are the source of truth for implemented field names and types. Report conflicts with these requirements rather than silently changing business policy.
 
@@ -110,7 +112,7 @@ Previously discussed candidate rules: tenant-scoped products, suppliers and ware
 - Who can create, update or deactivate tenants and users after initial creation?
 - Who can change role assignments or tenant memberships after creation?
 - Can users hold multiple active roles, and how would conflicting permissions be resolved?
-- Will STAFF receive tenant access in a future version? Current policy is no tenant access.
+- Will STAFF receive tenant access in a future version? Current policy prohibits switching and leaves business-data access undefined.
 - What are the temporary password expiry, delivery and reset policies?
 - What are the normal password change, forgot-password and session refresh policies?
 - What are the exact permissions for category and future inventory operations?

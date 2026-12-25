@@ -24,17 +24,26 @@ export class UserManagementController {
   }
 
   @Get('fetch')
-  async getUsers(): Promise<CommonResponseDTO> {
-    return this.userManagementService.getUsers();
+  @Header('Cache-Control', 'no-store')
+  async getUsers(
+    @Req() req: Request & { user: AuthenticatedUser },
+  ): Promise<CommonResponseDTO> {
+    return this.userManagementService.getUsers(req.user.id);
   }
 
   @Get('roles')
-  async getRoles(): Promise<CommonResponseDTO> {
-    return this.userManagementService.getRoles();
+  @Header('Cache-Control', 'no-store')
+  async getRoles(
+    @Req() req: Request & { user: AuthenticatedUser },
+  ): Promise<CommonResponseDTO> {
+    return this.userManagementService.getRoles(req.user.id);
   }
 
   @Get('companies')
-  async getCompanies(): Promise<CommonResponseDTO> {
-    return this.userManagementService.getCompanies();
+  @Header('Cache-Control', 'no-store')
+  async getCompanies(
+    @Req() req: Request & { user: AuthenticatedUser },
+  ): Promise<CommonResponseDTO> {
+    return this.userManagementService.getCompanies(req.user.id);
   }
 }

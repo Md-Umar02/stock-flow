@@ -1,22 +1,15 @@
 import {
-  ArrayNotEmpty,
-  ArrayUnique,
-  IsArray,
   IsBoolean,
   IsEmail,
   IsInt,
   IsNotEmpty,
   IsOptional,
-  IsPhoneNumber,
   IsPositive,
   IsString,
   MaxLength,
 } from 'class-validator';
 
-import {
-  ApiProperty,
-  ApiPropertyOptional,
-} from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 export class CreateUserDto {
   @ApiProperty({
@@ -66,17 +59,6 @@ export class CreateUserDto {
   @IsInt()
   @IsPositive()
   roleId: number;
-
-  @ApiProperty({
-    description: 'Tenant IDs assigned to the user. Only MANAGER users can have tenant memberships.',
-    example: [1, 2],
-    type: [Number],
-  })
-  @IsArray()
-  @ArrayUnique()
-  @IsInt({ each: true })
-  @IsPositive({ each: true })
-  tenantIds: number[];
 
   @ApiPropertyOptional({
     description: 'Whether the user account is active',

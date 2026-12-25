@@ -1,4 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import type { Request } from 'express';
+import type { AuthenticatedUser } from '../auth/authenticated-user';
 import { UserManagementController } from './user-management.controller';
 import { UserManagementService } from './user-management.service';
 
@@ -28,10 +30,17 @@ describe('UserManagementController', () => {
   });
 
   it('should return the users from the service', async () => {
-    const response = { status: true, message: 'Users retrieved successfully', data: [] };
+    const response = {
+      status: true,
+      message: 'Users retrieved successfully',
+      data: [],
+    };
     userManagementService.getUsers.mockResolvedValue(response);
 
-    await expect(controller.getUsers()).resolves.toBe(response);
-    expect(userManagementService.getUsers).toHaveBeenCalledTimes(1);
+    const request = { user: { id: 7 } } as Request & {
+      user: AuthenticatedUser;
+    };
+    await expect(controller.getUsers(request)).resolves.toBe(response);
+    expect(userManagementService.getUsers).toHaveBeenCalledWith(7);
   });
 });

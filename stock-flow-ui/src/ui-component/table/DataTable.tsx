@@ -119,48 +119,72 @@ export function DataTable<Row>({
   }
 
   return (
-    <Paper variant="outlined" sx={{ minWidth: 0 }} aria-busy={loading}>
-      <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1} sx={{ p: 2 }}>
-        <Button
-          variant="outlined"
-          aria-haspopup="dialog"
-          aria-expanded={Boolean(anchor)}
-          onClick={(event) => setAnchor(event.currentTarget)}
-        >
-          Manage columns
-        </Button>
-        <Popover
-          open={Boolean(anchor)}
-          anchorEl={anchor}
-          onClose={() => setAnchor(null)}
-          anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
-          slotProps={{ paper: { role: 'dialog', 'aria-label': 'Manage columns' } }}
-        >
-          <Stack sx={{ px: 2, py: 1 }}>
-            {columns.map((column) => (
-              <FormControlLabel
-                key={column.id}
-                label={column.label}
-                control={
-                  <Checkbox
-                    checked={!hidden.includes(column.id)}
-                    disabled={visible.length === 1 && visible[0].id === column.id}
-                    onChange={() => handleColumnVisibility(column.id)}
-                  />
-                }
-              />
-            ))}
-          </Stack>
-        </Popover>
-        {exportFilename && (
+    <Paper
+      variant="outlined"
+      sx={{ minWidth: 0, boxShadow: (theme) => theme.palette.dashboard.surfaceShadow }}
+      aria-busy={loading}
+    >
+      <Stack
+        direction="row"
+        alignItems="center"
+        justifyContent="space-between"
+        useFlexGap
+        flexWrap="wrap"
+        spacing={1.5}
+        sx={{ px: { xs: 1.5, sm: 2.5 }, py: 2 }}
+      >
+        <Stack direction="row" spacing={1} alignItems="baseline">
+          <Typography component="h2" variant="h6" sx={{ fontSize: '1rem' }}>
+            {label}
+          </Typography>
+          {!loading && !error && (
+            <Typography variant="body2" color="text.secondary">
+              {results.length === rows.length ? rows.length : `${results.length} of ${rows.length}`}
+            </Typography>
+          )}
+        </Stack>
+        <Stack direction="row" useFlexGap flexWrap="wrap" spacing={1}>
           <Button
             variant="outlined"
-            disabled={loading || Boolean(error) || !results.length}
-            onClick={() => exportCsv(exportFilename, results, visible)}
+            aria-haspopup="dialog"
+            aria-expanded={Boolean(anchor)}
+            onClick={(event) => setAnchor(event.currentTarget)}
           >
-            Export CSV
+            Manage columns
           </Button>
-        )}
+          <Popover
+            open={Boolean(anchor)}
+            anchorEl={anchor}
+            onClose={() => setAnchor(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+            slotProps={{ paper: { role: 'dialog', 'aria-label': 'Manage columns' } }}
+          >
+            <Stack sx={{ px: 2, py: 1 }}>
+              {columns.map((column) => (
+                <FormControlLabel
+                  key={column.id}
+                  label={column.label}
+                  control={
+                    <Checkbox
+                      checked={!hidden.includes(column.id)}
+                      disabled={visible.length === 1 && visible[0].id === column.id}
+                      onChange={() => handleColumnVisibility(column.id)}
+                    />
+                  }
+                />
+              ))}
+            </Stack>
+          </Popover>
+          {exportFilename && (
+            <Button
+              variant="outlined"
+              disabled={loading || Boolean(error) || !results.length}
+              onClick={() => exportCsv(exportFilename, results, visible)}
+            >
+              Export CSV
+            </Button>
+          )}
+        </Stack>
       </Stack>
       {loading && <LinearProgress aria-label={`Loading ${label}`} />}
       {error && (
@@ -177,13 +201,21 @@ export function DataTable<Row>({
         </Alert>
       )}
       <TableContainer
-        sx={{ overflowX: 'auto' }}
+        sx={{
+          overflowX: 'auto',
+          borderTop: 1,
+          borderColor: 'divider',
+          '&:focus-visible': {
+            outline: (theme) => `2px solid ${theme.palette.primary.main}`,
+            outlineOffset: -2,
+          },
+        }}
         role="region"
         aria-label={`${label} table`}
         tabIndex={0}
       >
         <Table size="small" aria-label={label}>
-          <TableHead sx={{ bgcolor: 'background.default' }}>
+          <TableHead sx={{ bgcolor: 'dashboard.tableHeader' }}>
             <TableRow>
               {visible.map((column) => {
                 const sorted = sort?.id === column.id;
@@ -192,12 +224,21 @@ export function DataTable<Row>({
                     key={column.id}
                     scope="col"
                     sortDirection={sorted ? sort.direction : false}
-                    sx={{ minWidth: column.minWidth ?? 145, verticalAlign: 'top', py: 1.5 }}
+                    sx={{
+                      minWidth: column.minWidth ?? 96,
+                      verticalAlign: 'top',
+                      px: { xs: 1, xl: 1.5 },
+                      py: 1,
+                      fontSize: '0.8125rem',
+                      fontWeight: 650,
+                      borderColor: 'divider',
+                    }}
                   >
                     <Stack spacing={1}>
                       <TableSortLabel
                         active={sorted}
                         direction={sorted ? sort.direction : 'asc'}
+                        sx={{ minHeight: 24, alignItems: 'center' }}
                         onClick={() => {
                           setSort({
                             id: column.id,
@@ -228,6 +269,7 @@ export function DataTable<Row>({
                           setFilters({ ...filters, [column.id]: event.target.value });
                           setPage(0);
                         }}
+                        sx={{ '& .MuiInputBase-input': { fontSize: '0.8125rem', py: 0.8 } }}
                       >
                         {column.filterOptions && [
                           <option key="" value="">
@@ -249,7 +291,15 @@ export function DataTable<Row>({
               pageRows.map((row) => (
                 <TableRow key={rowId(row)} hover>
                   {visible.map((column) => (
-                    <TableCell key={column.id} sx={{ py: 1.5 }}>
+                    <TableCell
+                      key={column.id}
+                      sx={{
+                        py: 1.5,
+                        px: { xs: 1, xl: 1.5 },
+                        borderColor: 'divider',
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
                       {column.render ? column.render(row) : String(column.value(row)) || '—'}
                     </TableCell>
                   ))}
@@ -279,7 +329,16 @@ export function DataTable<Row>({
             setPageSize(Number(event.target.value));
             setPage(0);
           }}
-          sx={{ '& .MuiTablePagination-toolbar': { flexWrap: 'wrap', rowGap: 0.5 } }}
+          sx={{
+            color: 'text.secondary',
+            '& .MuiTablePagination-toolbar': {
+              minHeight: 58,
+              px: { xs: 1, sm: 2 },
+              flexWrap: 'wrap',
+              rowGap: 0.5,
+            },
+            '& .MuiTablePagination-actions': { ml: { xs: 0.5, sm: 2 } },
+          }}
         />
       )}
     </Paper>

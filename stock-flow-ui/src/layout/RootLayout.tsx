@@ -1,7 +1,7 @@
-import { AppBar, Button, Container, Toolbar, Typography } from '@mui/material';
+import { AppBar, Container, Toolbar, Typography } from '@mui/material';
 import { Outlet } from 'react-router';
 import { useAppSelector } from '../store';
-import { endSession } from '../store/session';
+import { SignOutButton } from './SignOutButton';
 
 export function RootLayout() {
   const session = useAppSelector((state) => state.auth.status);
@@ -23,7 +23,7 @@ export function RootLayout() {
             <Typography variant="h6" component="span" fontWeight={700} color="primary.main">
               StockFlow
             </Typography>
-            {session !== 'anonymous' && <Button onClick={() => endSession()}>Sign out</Button>}
+            {session !== 'anonymous' && <SignOutButton />}
           </Container>
         </Toolbar>
       </AppBar>

@@ -19,6 +19,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       where: { id: payload.sub },
       select: {
         id: true,
+        email: true,
         isActive: true,
         mustChangePassword: true,
         passwordChangedAt: true,
@@ -30,6 +31,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     if (payload.passwordChangedAt !== currentPasswordChangedAt) throw new UnauthorizedException();
     return {
       id: user.id,
+      email: user.email,
       mustChangePassword: user.mustChangePassword,
       roleKeys: user.userRoles.map(({ role }) => role.titleKey),
     };

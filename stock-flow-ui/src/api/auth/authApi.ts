@@ -13,9 +13,13 @@ export interface LoginResult {
   email: string;
   roleKeys: RoleKey[];
   mustChangePassword: boolean;
+  themeKey: string | null;
 }
 
-type LoginResponse = Omit<LoginResult, 'roleKeys'> & { roleKeys: unknown };
+type LoginResponse = Omit<LoginResult, 'roleKeys' | 'themeKey'> & {
+  roleKeys: unknown;
+  themeKey?: unknown;
+};
 
 export interface ChangeTemporaryPasswordRequest {
   currentPassword: string;
@@ -38,15 +42,7 @@ function assertSuccess(response: AuthResponse<unknown>) {
   }
 }
 
-export async function login(request: LoginRequest, signal?: AbortSignal): Promise<LoginResult> {
-  const { data: response } = await apiClient.post<AuthResponse<LoginResponse>>(
-    endpoints.auth.login,
-    request,
-    {
-      headers: { Authorization: false },
-      signal,
-    },
-  );
+function readSession(response: AuthResponse<LoginResponse>): LoginResult {
   assertSuccess(response);
 
   const session = response.data;
@@ -62,7 +58,32 @@ export async function login(request: LoginRequest, signal?: AbortSignal): Promis
     throw new Error('StockFlow returned an invalid session.');
   }
   const roleKeys: readonly string[] = session.roleKeys;
-  return { ...session, roleKeys: Object.values(roles).filter((role) => roleKeys.includes(role)) };
+  return {
+    ...session,
+    roleKeys: Object.values(roles).filter((role) => roleKeys.includes(role)),
+    themeKey: typeof session.themeKey === 'string' ? session.themeKey : null,
+  };
+}
+
+export async function login(request: LoginRequest, signal?: AbortSignal): Promise<LoginResult> {
+  const { data } = await apiClient.post<AuthResponse<LoginResponse>>(
+    endpoints.auth.login,
+    request,
+    { headers: { Authorization: false }, signal },
+  );
+  return readSession(data);
+}
+
+export async function fetchSession(signal: AbortSignal): Promise<LoginResult> {
+  const { data } = await apiClient.get<AuthResponse<LoginResponse>>(endpoints.auth.session, {
+    headers: { Authorization: false },
+    signal,
+  });
+  return readSession(data);
+}
+
+export async function deleteSession() {
+  await apiClient.delete(endpoints.auth.session, { headers: { Authorization: false } });
 }
 
 export async function changeTemporaryPassword(

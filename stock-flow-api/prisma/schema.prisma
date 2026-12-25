@@ -70,6 +70,7 @@ model UserRoles {
 model Tenants {
   id        Int      @id @default(autoincrement())
   name      String   @db.VarChar(150)
+  themeKey  String   @default("default") @map("themekey") @db.VarChar(50)
   isActive  Boolean  @default(true) @map("isactive")
   createdAt DateTime @default(now()) @map("createdat")
   updatedAt DateTime @updatedAt @map("updatedat")

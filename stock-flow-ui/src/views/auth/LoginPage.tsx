@@ -1,4 +1,5 @@
-import { Alert, Button, Stack, TextField } from '@mui/material';
+import { Alert, Button, IconButton, InputAdornment, Stack, SvgIcon, TextField } from '@mui/material';
+import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { login } from '../../api/auth/authApi';
 import { useAppSelector } from '../../store';
@@ -9,6 +10,7 @@ import { useSubmission } from '../../hooks/useSubmission';
 export function LoginPage() {
   const notice = useAppSelector((state) => state.auth.notice);
   const { pending, error, submit, clearError } = useSubmission();
+  const [passwordVisible, setPasswordVisible] = useState(false);
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -24,6 +26,7 @@ export function LoginPage() {
           session.mustChangePassword,
           session.email,
           session.roleKeys,
+          session.themeKey,
         );
       }
     });
@@ -52,11 +55,37 @@ export function LoginPage() {
         <TextField
           required
           fullWidth
+          id="sign-in-password"
           name="password"
           label="Password"
-          type="password"
+          type={passwordVisible ? 'text' : 'password'}
           autoComplete="current-password"
           disabled={pending}
+          slotProps={{
+            input: {
+              endAdornment: (
+                <InputAdornment position="end">
+                  <IconButton
+                    type="button"
+                    edge="end"
+                    disabled={pending}
+                    aria-label={passwordVisible ? 'Hide password' : 'Show password'}
+                    aria-controls="sign-in-password"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => setPasswordVisible((visible) => !visible)}
+                  >
+                    <SvgIcon aria-hidden="true">
+                      <g fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                        <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6Z" />
+                        <circle cx="12" cy="12" r="2.5" />
+                        {passwordVisible && <path d="m3 3 18 18" />}
+                      </g>
+                    </SvgIcon>
+                  </IconButton>
+                </InputAdornment>
+              ),
+            },
+          }}
         />
         <Button type="submit" variant="contained" size="large" loading={pending}>
           {pending ? 'Signing in…' : 'Sign in'}

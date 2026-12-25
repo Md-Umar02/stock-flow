@@ -1,4 +1,5 @@
-import { Chip } from '@mui/material';
+import { Chip, Typography } from '@mui/material';
+import { alpha } from '@mui/material/styles';
 import type { UserRow } from '../../api/users/usersApi';
 import type { DataColumn } from '../../ui-component/table/DataTable';
 
@@ -11,9 +12,24 @@ function displayCreatedDate(row: UserRow) {
 
 export const userColumns: readonly DataColumn<UserRow>[] = [
   { id: 'employeeId', label: 'Employee ID', value: (row) => row.employeeId },
-  { id: 'name', label: 'Name', value: (row) => row.name, minWidth: 175 },
-  { id: 'email', label: 'Email', value: (row) => row.email, minWidth: 215 },
-  { id: 'phoneNumber', label: 'Phone number', value: (row) => row.phoneNumber ?? '' },
+  {
+    id: 'name',
+    label: 'Name',
+    value: (row) => row.name,
+    minWidth: 112,
+    render: (row) => (
+      <Typography variant="body2" fontWeight={650}>
+        {row.name}
+      </Typography>
+    ),
+  },
+  { id: 'email', label: 'Email', value: (row) => row.email, minWidth: 148 },
+  {
+    id: 'phoneNumber',
+    label: 'Phone number',
+    value: (row) => row.phoneNumber ?? '',
+    minWidth: 110,
+  },
   {
     id: 'role',
     label: 'Role',
@@ -23,7 +39,7 @@ export const userColumns: readonly DataColumn<UserRow>[] = [
     id: 'companies',
     label: 'Assigned companies',
     value: (row) => row.tenants.map((tenant) => tenant.name).join(', '),
-    minWidth: 185,
+    minWidth: 130,
   },
   {
     id: 'status',
@@ -33,9 +49,23 @@ export const userColumns: readonly DataColumn<UserRow>[] = [
     render: (row) => (
       <Chip
         size="small"
-        variant="outlined"
-        color={row.isActive ? 'success' : 'default'}
         label={row.isActive ? 'Active' : 'Inactive'}
+        sx={(theme) => ({
+          bgcolor: row.isActive
+            ? alpha(theme.palette.success.main, 0.09)
+            : theme.palette.action.hover,
+          color: row.isActive ? theme.palette.success.dark : theme.palette.text.secondary,
+          fontWeight: 650,
+          '&::before': {
+            content: '""',
+            width: 6,
+            height: 6,
+            ml: 1,
+            borderRadius: '50%',
+            bgcolor: 'currentColor',
+          },
+          '& .MuiChip-label': { pl: 0.75 },
+        })}
       />
     ),
   },

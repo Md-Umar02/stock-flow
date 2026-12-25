@@ -1,6 +1,5 @@
 import {
   Alert,
-  Autocomplete,
   Button,
   Dialog,
   DialogActions,
@@ -12,16 +11,13 @@ import {
   Stack,
   Switch,
   TextField,
-  Typography,
   useMediaQuery,
 } from '@mui/material';
 import { useTheme } from '@mui/material/styles';
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { createUser, fetchCompanies, fetchRoles } from '../../api/users/usersApi';
-import type { Company } from '../../api/users/usersApi';
 import { useSubmission } from '../../hooks/useSubmission';
-import { roles } from '../../types/roles';
 import { useCatalog } from './useCatalog';
 
 interface AddUserDialogProps {
@@ -41,26 +37,20 @@ export function AddUserDialog({ onClose, onCreated }: AddUserDialogProps) {
   const small = useMediaQuery(theme.breakpoints.down('sm'));
   const { pending, error, submit, clearError } = useSubmission();
   const [roleId, setRoleId] = useState<number | ''>('');
-  const [companies, setCompanies] = useState<Company[]>([]);
   const [isActive, setIsActive] = useState(true);
-  const [companyError, setCompanyError] = useState(false);
   const roleCatalog = useCatalog(fetchRoles);
   const companyCatalog = useCatalog(fetchCompanies);
   const roleOptions = roleCatalog.catalog.status === 'ready' ? roleCatalog.catalog.options : [];
-  const companyOptions =
-    companyCatalog.catalog.status === 'ready' ? companyCatalog.catalog.options : [];
+  const company =
+    companyCatalog.catalog.status === 'ready' && companyCatalog.catalog.options.length === 1
+      ? companyCatalog.catalog.options[0]
+      : undefined;
   const selectedRole = roleOptions.find((role) => role.id === roleId);
-  const manager = selectedRole?.titleKey === roles.manager;
   const rolesAvailable = roleOptions.length > 0;
 
   function handleSubmit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedRole || (manager && !companyOptions.length)) return;
-    if (manager && !companies.length) {
-      setCompanyError(true);
-      event.currentTarget.querySelector<HTMLInputElement>('#assigned-companies')?.focus();
-      return;
-    }
+    if (!selectedRole || !company) return;
     const data = new FormData(event.currentTarget);
     const employeeId = String(data.get('employeeId') ?? '').trim();
     const name = String(data.get('name') ?? '').trim();
@@ -76,7 +66,6 @@ export function AddUserDialog({ onClose, onCreated }: AddUserDialogProps) {
           email,
           phoneNumber,
           roleId: selectedRole.id,
-          tenantIds: manager ? companies.map((company) => company.id) : [],
           isActive,
         },
         signal,
@@ -142,13 +131,7 @@ export function AddUserDialog({ onClose, onCreated }: AddUserDialogProps) {
             label="Role"
             value={roleId}
             disabled={pending || !rolesAvailable}
-            onChange={(event) => {
-              const next = Number(event.target.value);
-              setRoleId(next);
-              if (roleOptions.find((role) => role.id === next)?.titleKey !== roles.manager)
-                setCompanies([]);
-              setCompanyError(false);
-            }}
+            onChange={(event) => setRoleId(Number(event.target.value))}
           >
             {roleOptions.map((role) => (
               <MenuItem key={role.id} value={role.id}>
@@ -156,10 +139,10 @@ export function AddUserDialog({ onClose, onCreated }: AddUserDialogProps) {
               </MenuItem>
             ))}
           </TextField>
-          {manager && companyCatalog.catalog.status === 'loading' && (
+          {companyCatalog.catalog.status === 'loading' && (
             <LinearProgress aria-label="Loading companies" />
           )}
-          {manager && companyCatalog.catalog.status === 'failed' && (
+          {companyCatalog.catalog.status === 'failed' && (
             <Alert
               severity="error"
               action={
@@ -171,32 +154,14 @@ export function AddUserDialog({ onClose, onCreated }: AddUserDialogProps) {
               Could not load companies. {companyCatalog.catalog.error}
             </Alert>
           )}
-          {manager && companyCatalog.catalog.status === 'ready' && (
-            <Autocomplete
-              multiple
-              id="assigned-companies"
-              disabled={pending || !companyOptions.length}
-              options={companyOptions}
-              value={companies}
-              getOptionLabel={(company) => company.name}
-              isOptionEqualToValue={(option, value) => option.id === value.id}
-              onChange={(_, values) => {
-                setCompanies(values);
-                setCompanyError(false);
-                clearError();
-              }}
-              renderInput={(params) => (
-                <TextField
-                  {...params}
-                  label="Assigned companies"
-                  error={companyError}
-                  helperText={
-                    !companyOptions.length
-                      ? 'No company options are available.'
-                      : 'Select at least one company.'
-                  }
-                />
-              )}
+          {companyCatalog.catalog.status === 'ready' && !company && (
+            <Alert severity="error">User administration requires one active company.</Alert>
+          )}
+          {company && (
+            <TextField
+              label="Assigned company"
+              value={company.name}
+              slotProps={{ input: { readOnly: true } }}
             />
           )}
           <FormControlLabel
@@ -220,53 +185,9 @@ export function AddUserDialog({ onClose, onCreated }: AddUserDialogProps) {
           form="add-user-form"
           variant="contained"
           loading={pending}
-          disabled={!rolesAvailable || (manager && !companyOptions.length)}
+          disabled={!selectedRole || !company}
         >
           Create user
-        </Button>
-      </DialogActions>
-    </Dialog>
-  );
-}
-
-export function TemporaryPasswordDialog({
-  password,
-  onClose,
-}: {
-  password: string;
-  onClose: () => void;
-}) {
-  return (
-    <Dialog
-      open
-      fullWidth
-      maxWidth="xs"
-      aria-labelledby="temporary-password-title"
-      disableEscapeKeyDown
-    >
-      <DialogTitle id="temporary-password-title">Temporary password</DialogTitle>
-      <DialogContent dividers>
-        <Stack spacing={2}>
-          <Typography>
-            Give this password to the new user through a secure channel. They must change it at
-            first sign-in.
-          </Typography>
-          <TextField
-            label="Temporary password"
-            value={password}
-            slotProps={{
-              input: { readOnly: true },
-              htmlInput: { autoComplete: 'off', spellCheck: false },
-            }}
-          />
-          <Typography color="text.secondary" variant="body2">
-            You can view this password here once.
-          </Typography>
-        </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button autoFocus onClick={onClose}>
-          Done
         </Button>
       </DialogActions>
     </Dialog>

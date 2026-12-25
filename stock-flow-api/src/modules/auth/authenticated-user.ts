@@ -1,5 +1,6 @@
 export interface AuthenticatedUser {
   id: number;
+  email: string;
   mustChangePassword: boolean;
   roleKeys: string[];
 }

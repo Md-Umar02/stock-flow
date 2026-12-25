@@ -21,6 +21,7 @@ const usersSlice = createSlice({
   extraReducers(builder) {
     builder
       .addCase(loadUsers.pending, (state, action) => {
+        state.rows = [];
         state.status = 'loading';
         state.error = null;
         state.requestId = action.meta.requestId;

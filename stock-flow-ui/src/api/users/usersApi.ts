@@ -30,7 +30,6 @@ export interface CreateUserRequest {
   email: string;
   phoneNumber?: string;
   roleId: number;
-  tenantIds: number[];
   isActive: boolean;
 }
 
@@ -60,12 +59,12 @@ export const fetchRoles = (signal: AbortSignal) =>
 export const fetchCompanies = (signal: AbortSignal) =>
   fetchList<Company>(endpoints.users.companies, signal);
 
+type EmailDeliveryStatus = 'ACCEPTED' | 'FAILED' | 'SKIPPED';
+
 export async function createUser(request: CreateUserRequest, signal: AbortSignal) {
-  const { data: response } = await apiClient.post<ApiResponse<{ temporaryPassword?: string }>>(
-    endpoints.users.create,
-    request,
-    { signal },
-  );
+  const { data: response } = await apiClient.post<
+    ApiResponse<{ emailDeliveryStatus: EmailDeliveryStatus }>
+  >(endpoints.users.create, request, { signal });
   assertSuccess(response);
-  return { message: response.message, temporaryPassword: response.data?.temporaryPassword };
+  return { message: response.message, emailDeliveryStatus: response.data?.emailDeliveryStatus };
 }

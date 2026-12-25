@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 import { randomBytes } from 'crypto';
 import * as bcrypt from 'bcrypt';
@@ -11,11 +12,7 @@ import {
   GET_USERS_MESSAGES,
 } from './user-management.constant';
 import { PrismaService } from '../prisma/prisma.service';
-import {
-  COMMON_MESSAGES,
-  COMMON_ROLES,
-  ORDER_BY,
-} from '../common/common.constants';
+import { COMMON_MESSAGES, ORDER_BY } from '../common/common.constants';
 import { ApiLogger } from '../../logger/logger.service';
 import { EmailService } from '../email/email.service';
 import type { EmailDeliveryStatus } from '../email/interfaces/email-options.interface';
@@ -28,7 +25,25 @@ export class UserManagementService {
     private readonly emailService: EmailService,
   ) {}
 
-  async getRoles(): Promise<CommonResponseDTO> {
+  private async getAdminCompany(
+    userId: number,
+    db: Pick<Prisma.TransactionClient, 'userTenants'> = this.prisma,
+  ) {
+    const memberships = await db.userTenants.findMany({
+      where: { userId, isActive: true, tenant: { isActive: true } },
+      select: { tenant: { select: { id: true, name: true } } },
+      take: 2,
+    });
+    if (memberships.length !== 1) {
+      throw new ForbiddenException(
+        'User administration requires exactly one active company assignment',
+      );
+    }
+    return memberships[0].tenant;
+  }
+
+  async getRoles(adminId: number): Promise<CommonResponseDTO> {
+    await this.getAdminCompany(adminId);
     const roles = await this.prisma.roles.findMany({
       select: { id: true, titleKey: true, displayName: true },
       orderBy: { displayName: 'asc' },
@@ -40,22 +55,25 @@ export class UserManagementService {
     };
   }
 
-  async getCompanies(): Promise<CommonResponseDTO> {
-    const companies = await this.prisma.tenants.findMany({
-      where: { isActive: true },
-      select: { id: true, name: true },
-      orderBy: { name: 'asc' },
-    });
+  async getCompanies(adminId: number): Promise<CommonResponseDTO> {
+    const company = await this.getAdminCompany(adminId);
     return {
       status: true,
       message: 'Companies retrieved successfully',
-      data: companies,
+      data: [company],
     };
   }
 
-  async getUsers(): Promise<CommonResponseDTO> {
+  async getUsers(adminId: number): Promise<CommonResponseDTO> {
+    const company = await this.getAdminCompany(adminId);
+    const membership = {
+      tenantId: company.id,
+      isActive: true,
+      tenant: { isActive: true },
+    };
     try {
       const users = await this.prisma.users.findMany({
+        where: { userTenants: { some: membership } },
         select: {
           id: true,
           employeeId: true,
@@ -79,7 +97,7 @@ export class UserManagementService {
             },
           },
           userTenants: {
-            where: { isActive: true },
+            where: membership,
             select: {
               tenant: {
                 select: {
@@ -104,10 +122,8 @@ export class UserManagementService {
           tenants: userTenants.map(({ tenant }) => tenant),
         })),
       };
-    } catch (error: unknown) {
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-      this.logger.error(`${GET_USERS_MESSAGES.FAILURE} ${errorMessage}`);
+    } catch {
+      this.logger.error(GET_USERS_MESSAGES.FAILURE);
 
       return {
         status: false,
@@ -120,6 +136,7 @@ export class UserManagementService {
     data: CreateUserDto,
     loggedInUserId: number,
   ): Promise<CommonResponseDTO> {
+    const company = await this.getAdminCompany(loggedInUserId);
     try {
       const {
         employeeId,
@@ -127,7 +144,6 @@ export class UserManagementService {
         email,
         phoneNumber,
         roleId,
-        tenantIds,
         isActive = true,
       } = data;
 
@@ -184,53 +200,17 @@ export class UserManagementService {
         };
       }
 
-      // Step 4: Validate tenant assignment
-      const isManager = roleDetails.titleKey === COMMON_ROLES.MANAGER;
-
-      if (!isManager && tenantIds.length > 0) {
-        return {
-          status: false,
-          message: CREATE_USER_MESSAGES.TENANTS_ONLY_FOR_MANAGERS,
-        };
-      }
-
-      if (isManager && tenantIds.length === 0) {
-        return {
-          status: false,
-          message: CREATE_USER_MESSAGES.MANAGER_REQUIRES_TENANT,
-        };
-      }
-
-      // Step 5: Validate that all selected tenants exist and are active
-      if (tenantIds.length > 0) {
-        const tenantDetails = await this.prisma.tenants.findMany({
-          where: {
-            id: {
-              in: tenantIds,
-            },
-            isActive: true,
-          },
-          select: {
-            id: true,
-          },
-        });
-
-        if (tenantDetails.length !== tenantIds.length) {
-          return {
-            status: false,
-            message: CREATE_USER_MESSAGES.INVALID_TENANTS,
-          };
-        }
-      }
-
-      // Step 6: Generate temporary password
       const temporaryPassword = randomBytes(12).toString('base64url');
-
-      // Step 7: Hash the password
       const passwordHash = await bcrypt.hash(temporaryPassword, 12);
 
-      // Step 8: Perform all database writes in one transaction
       const userDetails = await this.prisma.$transaction(async (tx) => {
+        const currentCompany = await this.getAdminCompany(loggedInUserId, tx);
+        if (currentCompany.id !== company.id) {
+          throw new ForbiddenException(
+            'Your company assignment changed. Try again.',
+          );
+        }
+
         const user = await tx.users.create({
           data: {
             employeeId,
@@ -262,16 +242,9 @@ export class UserManagementService {
           },
         });
 
-        // Create tenant memberships for MANAGER
-        if (isManager) {
-          await tx.userTenants.createMany({
-            data: tenantIds.map((tenantId) => ({
-              userId: user.id,
-              tenantId,
-              isActive: true,
-            })),
-          });
-        }
+        await tx.userTenants.create({
+          data: { userId: user.id, tenantId: company.id, isActive: true },
+        });
 
         return user;
       });
@@ -296,13 +269,41 @@ export class UserManagementService {
         data: {
           ...userDetails,
           role: roleDetails.displayName,
-          tenantIds: isManager ? tenantIds : [],
+          tenantIds: [company.id],
           emailDeliveryStatus,
         },
       };
-
-    } catch (error: any) {
-      this.logger.error(`${CREATE_USER_MESSAGES.FAILURE} ${error.message}`)
+    } catch (error) {
+      if (error instanceof ForbiddenException) throw error;
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const meta = error.meta as
+          | {
+              target?: unknown;
+              driverAdapterError?: {
+                cause?: { constraint?: { fields?: unknown } };
+              };
+            }
+          | undefined;
+        const fields =
+          meta?.target ?? meta?.driverAdapterError?.cause?.constraint?.fields;
+        const uniqueFields = Array.isArray(fields) ? fields : [];
+        if (
+          uniqueFields.includes('employeeid') ||
+          uniqueFields.includes('employeeId')
+        ) {
+          return {
+            status: false,
+            message: CREATE_USER_MESSAGES.EMPLOYEE_ID_EXISTS,
+          };
+        }
+        if (uniqueFields.includes('email')) {
+          return { status: false, message: CREATE_USER_MESSAGES.EMAIL_EXISTS };
+        }
+      }
+      this.logger.error(CREATE_USER_MESSAGES.FAILURE);
 
       return {
         status: false,

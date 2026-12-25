@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -9,6 +10,9 @@ import { ChangeTemporaryPasswordDto } from './dto/change-temporary-password.dto'
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+  private warnedAboutMissingThemeColumn = false;
+
   constructor(private readonly prisma: PrismaService, private readonly jwt: JwtService) {}
 
   async login(data: LoginDto): Promise<CommonResponseDTO> {
@@ -40,8 +44,38 @@ export class AuthService {
         email: user.email,
         mustChangePassword: user.mustChangePassword,
         roleKeys: user.mustChangePassword ? [] : user.userRoles.map(({ role }) => role.titleKey),
+        themeKey: user.mustChangePassword ? null : await this.getCompanyThemeKey(user.id),
       },
     };
+  }
+
+  async getCompanyThemeKey(userId: number): Promise<string | null> {
+    const membershipFilter = { userId, isActive: true, tenant: { isActive: true } };
+    try {
+      const memberships = await this.prisma.userTenants.findMany({
+        where: membershipFilter,
+        select: { tenant: { select: { themeKey: true } } },
+        take: 2,
+      });
+      return memberships.length === 1 ? memberships[0].tenant.themeKey : null;
+    } catch (error) {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2022') {
+        throw error;
+      }
+
+      // The pg adapter does not always name the missing column. Verify that
+      // the membership query still works when it omits only the theme data.
+      await this.prisma.userTenants.findMany({
+        where: membershipFilter,
+        select: { tenant: { select: { id: true } } },
+        take: 2,
+      });
+      if (!this.warnedAboutMissingThemeColumn) {
+        this.logger.warn('Company theme storage is unavailable. Check migration 20261225123000_add_tenant_theme_key.');
+        this.warnedAboutMissingThemeColumn = true;
+      }
+      return null;
+    }
   }
 
   async changeTemporaryPassword(data: ChangeTemporaryPasswordDto, loggedInUserId: number): Promise<CommonResponseDTO> {

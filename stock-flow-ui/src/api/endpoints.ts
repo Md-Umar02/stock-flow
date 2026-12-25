@@ -1,6 +1,10 @@
 export const endpoints = {
+  tenants: {
+    mine: '/tenants/my-tenants',
+  },
   auth: {
     login: '/auth/login',
+    session: '/auth/session',
     changeTemporaryPassword: '/auth/change-temporary-password',
   },
   users: {

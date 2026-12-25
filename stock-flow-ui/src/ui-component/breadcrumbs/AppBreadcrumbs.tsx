@@ -9,9 +9,9 @@ export function AppBreadcrumbs({ menu }: { menu: readonly MenuItem[] }) {
   const trail = getMenuTrail(pathname, menu);
 
   return (
-    <Breadcrumbs aria-label="Breadcrumb">
+    <Breadcrumbs aria-label="Breadcrumb" separator="›" sx={{ color: 'text.secondary' }}>
       {pathname === paths.workspace ? (
-        <Typography aria-current="page" variant="body2">
+        <Typography aria-current="page" variant="body2" color="text.primary" fontWeight={650}>
           Home
         </Typography>
       ) : (
@@ -35,6 +35,8 @@ export function AppBreadcrumbs({ menu }: { menu: readonly MenuItem[] }) {
             key={item.id}
             variant="body2"
             aria-current={index === trail.length - 1 ? 'page' : undefined}
+            color={index === trail.length - 1 ? 'text.primary' : 'text.secondary'}
+            fontWeight={index === trail.length - 1 ? 650 : undefined}
           >
             {item.breadcrumb}
           </Typography>

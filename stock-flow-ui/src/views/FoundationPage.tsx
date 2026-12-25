@@ -8,7 +8,10 @@ interface FoundationPageProps {
 
 export function FoundationPage({ title, children }: FoundationPageProps) {
   return (
-    <Paper variant="outlined" sx={{ p: { xs: 3, sm: 5 } }}>
+    <Paper
+      variant="outlined"
+      sx={{ p: { xs: 3, sm: 4 }, boxShadow: (theme) => theme.palette.dashboard.surfaceShadow }}
+    >
       <Stack spacing={2}>
         <Typography variant="h1">{title}</Typography>
         {children}

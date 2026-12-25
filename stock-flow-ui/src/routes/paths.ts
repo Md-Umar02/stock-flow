@@ -4,4 +4,5 @@ export const paths = {
   changeTemporaryPassword: '/change-temporary-password',
   workspace: '/app',
   userManagement: '/settings/user-management',
+  hubLocations: '/settings/hub-locations',
 } as const;

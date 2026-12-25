@@ -26,7 +26,7 @@ type CellValue = string | number;
 export interface DataColumn<Row> {
   id: string;
   label: string;
-  value: (row: Row) => CellValue;
+  value?: (row: Row) => CellValue;
   render?: (row: Row) => ReactNode;
   filterValue?: (row: Row) => CellValue;
   filterOptions?: readonly string[];
@@ -59,7 +59,9 @@ function exportCsv<Row>(
   columns: readonly DataColumn<Row>[],
 ) {
   const header = columns.map((column) => csvField(column.label)).join(',');
-  const lines = rows.map((row) => columns.map((column) => csvField(column.value(row))).join(','));
+  const lines = rows.map((row) =>
+    columns.map((column) => csvField(column.value?.(row) ?? '')).join(','),
+  );
   const url = URL.createObjectURL(
     new Blob(['\uFEFF', [header, ...lines].join('\r\n')], { type: 'text/csv;charset=utf-8' }),
   );
@@ -92,18 +94,17 @@ export function DataTable<Row>({
   const results = rows.filter((row) =>
     visible.every((column) => {
       const query = filters[column.id]?.trim().toLocaleLowerCase();
-      if (!query) return true;
+      if (!query || !column.value) return true;
       const value = String((column.filterValue ?? column.value)(row)).toLocaleLowerCase();
       return column.filterOptions ? value === query : value.includes(query);
     }),
   );
-  const sortColumn = visible.find((column) => column.id === sort?.id);
-  if (sort && sortColumn) {
+  const sortValue = visible.find((column) => column.id === sort?.id)?.value;
+  if (sort && sortValue) {
     const direction = sort.direction === 'asc' ? 1 : -1;
     results.sort(
       (first, second) =>
-        direction *
-        collator.compare(String(sortColumn.value(first)), String(sortColumn.value(second))),
+        direction * collator.compare(String(sortValue(first)), String(sortValue(second))),
     );
   }
   const currentPage = Math.min(page, Math.max(0, Math.ceil(results.length / pageSize) - 1));
@@ -178,8 +179,19 @@ export function DataTable<Row>({
           {exportFilename && (
             <Button
               variant="outlined"
-              disabled={loading || Boolean(error) || !results.length}
-              onClick={() => exportCsv(exportFilename, results, visible)}
+              disabled={
+                loading ||
+                Boolean(error) ||
+                !results.length ||
+                !visible.some((column) => column.value)
+              }
+              onClick={() =>
+                exportCsv(
+                  exportFilename,
+                  results,
+                  visible.filter((column) => column.value),
+                )
+              }
             >
               Export CSV
             </Button>
@@ -234,53 +246,57 @@ export function DataTable<Row>({
                       borderColor: 'divider',
                     }}
                   >
-                    <Stack spacing={1}>
-                      <TableSortLabel
-                        active={sorted}
-                        direction={sorted ? sort.direction : 'asc'}
-                        sx={{ minHeight: 24, alignItems: 'center' }}
-                        onClick={() => {
-                          setSort({
-                            id: column.id,
-                            direction: sorted && sort.direction === 'asc' ? 'desc' : 'asc',
-                          });
-                          setPage(0);
-                        }}
-                      >
-                        {column.label}
-                      </TableSortLabel>
-                      <TextField
-                        size="small"
-                        fullWidth
-                        placeholder={column.filterOptions ? undefined : 'Search'}
-                        select={Boolean(column.filterOptions)}
-                        slotProps={
-                          column.filterOptions
-                            ? {
-                                select: {
-                                  native: true,
-                                  inputProps: { 'aria-label': `Filter ${column.label}` },
-                                },
-                              }
-                            : { htmlInput: { 'aria-label': `Filter ${column.label}` } }
-                        }
-                        value={filters[column.id] ?? ''}
-                        onChange={(event) => {
-                          setFilters({ ...filters, [column.id]: event.target.value });
-                          setPage(0);
-                        }}
-                        sx={{ '& .MuiInputBase-input': { fontSize: '0.8125rem', py: 0.8 } }}
-                      >
-                        {column.filterOptions && [
-                          <option key="" value="">
-                            All
-                          </option>,
-                          ...column.filterOptions.map((option) => (
-                            <option key={option}>{option}</option>
-                          )),
-                        ]}
-                      </TextField>
-                    </Stack>
+                    {column.value ? (
+                      <Stack spacing={1}>
+                        <TableSortLabel
+                          active={sorted}
+                          direction={sorted ? sort.direction : 'asc'}
+                          sx={{ minHeight: 24, alignItems: 'center' }}
+                          onClick={() => {
+                            setSort({
+                              id: column.id,
+                              direction: sorted && sort.direction === 'asc' ? 'desc' : 'asc',
+                            });
+                            setPage(0);
+                          }}
+                        >
+                          {column.label}
+                        </TableSortLabel>
+                        <TextField
+                          size="small"
+                          fullWidth
+                          placeholder={column.filterOptions ? undefined : 'Search'}
+                          select={Boolean(column.filterOptions)}
+                          slotProps={
+                            column.filterOptions
+                              ? {
+                                  select: {
+                                    native: true,
+                                    inputProps: { 'aria-label': `Filter ${column.label}` },
+                                  },
+                                }
+                              : { htmlInput: { 'aria-label': `Filter ${column.label}` } }
+                          }
+                          value={filters[column.id] ?? ''}
+                          onChange={(event) => {
+                            setFilters({ ...filters, [column.id]: event.target.value });
+                            setPage(0);
+                          }}
+                          sx={{ '& .MuiInputBase-input': { fontSize: '0.8125rem', py: 0.8 } }}
+                        >
+                          {column.filterOptions && [
+                            <option key="" value="">
+                              All
+                            </option>,
+                            ...column.filterOptions.map((option) => (
+                              <option key={option}>{option}</option>
+                            )),
+                          ]}
+                        </TextField>
+                      </Stack>
+                    ) : (
+                      column.label
+                    )}
                   </TableCell>
                 );
               })}
@@ -300,7 +316,9 @@ export function DataTable<Row>({
                         overflowWrap: 'anywhere',
                       }}
                     >
-                      {column.render ? column.render(row) : String(column.value(row)) || '—'}
+                      {column.render
+                        ? column.render(row)
+                        : String(column.value?.(row) ?? '') || '—'}
                     </TableCell>
                   ))}
                 </TableRow>

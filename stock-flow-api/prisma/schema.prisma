@@ -34,6 +34,8 @@ model Users {
 
   userRoles   UserRoles[]
   userTenants UserTenants[]
+  createdHubs HubLocations[] @relation("HubCreatedBy")
+  updatedHubs HubLocations[] @relation("HubUpdatedBy")
 
   @@map("users")
 }
@@ -76,6 +78,7 @@ model Tenants {
   updatedAt DateTime @updatedAt @map("updatedat")
 
   users UserTenants[]
+  hubs  HubLocations[]
 
   @@map("tenants")
 }
@@ -93,4 +96,71 @@ model UserTenants {
   @@unique([userId, tenantId])
   @@index([tenantId])
   @@map("usertenants")
+}
+
+model Countries {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(150)
+  isoCode   String   @unique @map("isocode") @db.VarChar(2)
+  isActive  Boolean  @default(true) @map("isactive")
+  createdAt DateTime @default(now()) @map("createdat")
+  updatedAt DateTime @updatedAt @map("updatedat")
+  states    States[]
+
+  @@map("countries")
+}
+
+model States {
+  id        Int       @id @default(autoincrement())
+  countryId Int       @map("countryid")
+  name      String    @db.VarChar(150)
+  isoCode   String    @map("isocode") @db.VarChar(10)
+  isActive  Boolean   @default(true) @map("isactive")
+  createdAt DateTime  @default(now()) @map("createdat")
+  updatedAt DateTime  @updatedAt @map("updatedat")
+  country   Countries @relation(fields: [countryId], references: [id], onDelete: Restrict)
+  cities    Cities[]
+
+  @@unique([countryId, isoCode])
+  @@map("states")
+}
+
+model Cities {
+  id        Int            @id @default(autoincrement())
+  stateId   Int            @map("stateid")
+  name      String         @db.VarChar(150)
+  isActive  Boolean        @default(true) @map("isactive")
+  createdAt DateTime       @default(now()) @map("createdat")
+  updatedAt DateTime       @updatedAt @map("updatedat")
+  state     States         @relation(fields: [stateId], references: [id], onDelete: Restrict)
+  hubs      HubLocations[]
+
+  @@unique([stateId, name])
+  @@map("cities")
+}
+
+model HubLocations {
+  id          Int      @id @default(autoincrement())
+  tenantId    Int      @map("tenantid")
+  cityId      Int      @map("cityid")
+  name        String   @db.VarChar(150)
+  code        String   @db.VarChar(50)
+  address     String   @db.VarChar(500)
+  postalCode  String   @map("postalcode") @db.VarChar(6)
+  isActive    Boolean  @default(true) @map("isactive")
+  createdById Int      @map("createdbyid")
+  updatedById Int      @map("updatedbyid")
+  createdAt   DateTime @default(now()) @map("createdat")
+  updatedAt   DateTime @updatedAt @map("updatedat")
+  tenant      Tenants  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  city        Cities   @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  createdBy   Users    @relation("HubCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy   Users    @relation("HubUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, code])
+  @@index([tenantId, isActive])
+  @@index([cityId])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("hublocations")
 }

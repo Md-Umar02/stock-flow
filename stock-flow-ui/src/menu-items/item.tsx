@@ -29,6 +29,13 @@ const menuItems: readonly MenuItem[] = [
         path: paths.userManagement,
         roles: [roles.admin],
       },
+      {
+        id: 'hub-locations',
+        title: 'Hub Location',
+        breadcrumb: 'Hub Location',
+        path: paths.hubLocations,
+        roles: [roles.admin],
+      },
     ],
   },
 ];

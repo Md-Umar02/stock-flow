@@ -1,4 +1,16 @@
 export const endpoints = {
+  locations: {
+    countries: '/locations/countries',
+    states: '/locations/states',
+    cities: '/locations/cities',
+  },
+  hubs: {
+    list: '/hub-locations',
+    create: '/hub-locations',
+    dropdown: '/hub-locations/dropdown',
+    detail: (id: number) => `/hub-locations/${id}`,
+    status: (id: number) => `/hub-locations/${id}/status`,
+  },
   tenants: {
     mine: '/tenants/my-tenants',
   },

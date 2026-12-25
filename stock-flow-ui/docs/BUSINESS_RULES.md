@@ -81,6 +81,7 @@ Implementation acceptance criteria: enforce these checks server-side, use the ba
 | Application shell | Role-aware navigation, profile and logout; no protected content before auth initialization | Verified session contract |
 | Create user | ADMIN only; role selector and read-only company; report the onboarding email outcome | Create-user API and role/tenant options |
 | User list | ADMIN-facing list scoped to the administrator’s company; loading, empty and failure states | User-list API and permission confirmation |
+| Hub Location | ADMIN-only Settings page for the administrator’s assigned company; shared India location options | Location Master and Hub Location APIs |
 | Company toggle | MANAGER only; toggle between two assigned active companies in the header; clear previous tenant data on switch | Assigned-tenant and tenant-context contract |
 | Category management | List/create shared categories with globally unique names | Existing global Category APIs |
 
@@ -96,6 +97,13 @@ Use React, TypeScript and Redux Toolkit for shared domain state. Keep password i
 - Switching tenant clears or partitions previous tenant data and prevents stale responses from appearing.
 - Logout clears sensitive state and returns to the login flow.
 - STAFF receives only a minimal authorized shell or access-denied state until further permissions are defined.
+
+### Hub Location
+
+- ADMIN can list, create, edit and change the status of hubs in the account’s sole active company.
+- ADMIN and STAFF can fetch active hub options for their sole active company. MANAGER can fetch active hub options for the selected authorized company.
+- The location master is shared across companies. Hub addresses require an active Indian city, state and country, and a six-digit PIN code.
+- Hub codes are unique within each company. Hubs are deactivated through a status change.
 
 ## 7. Data model context
 

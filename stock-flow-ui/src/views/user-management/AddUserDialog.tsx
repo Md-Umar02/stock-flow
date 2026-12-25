@@ -18,7 +18,7 @@ import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { createUser, fetchCompanies, fetchRoles } from '../../api/users/usersApi';
 import { useSubmission } from '../../hooks/useSubmission';
-import { useCatalog } from './useCatalog';
+import { useCatalog } from '../../hooks/useCatalog';
 
 interface AddUserDialogProps {
   onClose: () => void;

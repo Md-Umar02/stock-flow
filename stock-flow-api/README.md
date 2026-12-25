@@ -110,6 +110,21 @@ The forward migration `20261225123000_add_tenant_theme_key` adds a default theme
 
 Future tenant-owned modules such as Products, Warehouses and Inventory must import `TenantsModule`, use `@UseGuards(TenantContextGuard)` on their tenant-owned endpoints, and pass `@CurrentTenantId()` to the service. The client sends `X-Tenant-Id` for these requests. The guard checks the manager's active membership and the active tenant. Use the validated ID to constrain every query and mutation, including lookups by record ID and inventory joins. Global Category and admin user-management routes keep their existing contracts.
 
+## Location Master and Hub Location
+
+Point both database URLs at the intended PostgreSQL database with `schema=stock_flow`. For a remote target, confirm the database and approval before applying the migration or importing locations.
+
+```sh
+npx prisma migrate deploy
+npx prisma generate
+npm run seed:locations
+npm run start:dev
+```
+
+The explicit seed command imports India from the installed dataset. It preserves existing IDs and activation settings. Geography is available to ADMIN, STAFF and MANAGER through `/api/locations/countries`, `/api/locations/states?countryId=…` and `/api/locations/cities?stateId=…`.
+
+ADMIN manages the account’s sole active company through `/api/hub-locations`. The list accepts `page`, `pageSize`, `name`, `code`, `stateId`, `cityId`, `isActive`, `sortBy` and `sortDirection`. Its summary counts all hubs in that company. ADMIN and STAFF use their assigned company for `/api/hub-locations/dropdown`. MANAGER supplies the selected company in `X-Tenant-Id` for that endpoint.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

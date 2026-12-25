@@ -6,6 +6,7 @@ import { roles } from '../types/roles';
 import { ChangeTemporaryPasswordPage } from '../views/auth/ChangeTemporaryPasswordPage';
 import { LoginPage } from '../views/auth/LoginPage';
 import { FoundationPage } from '../views/FoundationPage';
+import { HubLocationsPage } from '../views/hub-locations';
 import { UserManagementPage } from '../views/user-management';
 import { paths } from './paths';
 import { RoleGuard } from './RoleGuard';
@@ -64,6 +65,14 @@ export const router = createBrowserRouter([
         element: (
           <RoleGuard allowed={[roles.admin]}>
             <UserManagementPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: paths.hubLocations,
+        element: (
+          <RoleGuard allowed={[roles.admin]}>
+            <HubLocationsPage />
           </RoleGuard>
         ),
       },

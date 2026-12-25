@@ -1,14 +1,8 @@
-import { Chip, Typography } from '@mui/material';
-import { alpha } from '@mui/material/styles';
+import { Typography } from '@mui/material';
 import type { UserRow } from '../../api/users/usersApi';
+import { StatusChip } from '../../ui-component/status-chip/StatusChip';
 import type { DataColumn } from '../../ui-component/table/DataTable';
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
-
-function displayCreatedDate(row: UserRow) {
-  const date = new Date(row.createdAt);
-  return Number.isNaN(date.getTime()) ? '—' : dateFormat.format(date);
-}
+import { formatDate } from '../../utils/formatDate';
 
 export const userColumns: readonly DataColumn<UserRow>[] = [
   { id: 'employeeId', label: 'Employee ID', value: (row) => row.employeeId },
@@ -46,34 +40,13 @@ export const userColumns: readonly DataColumn<UserRow>[] = [
     label: 'Account status',
     filterOptions: ['Active', 'Inactive'],
     value: (row) => (row.isActive ? 'Active' : 'Inactive'),
-    render: (row) => (
-      <Chip
-        size="small"
-        label={row.isActive ? 'Active' : 'Inactive'}
-        sx={(theme) => ({
-          bgcolor: row.isActive
-            ? alpha(theme.palette.success.main, 0.09)
-            : theme.palette.action.hover,
-          color: row.isActive ? theme.palette.success.dark : theme.palette.text.secondary,
-          fontWeight: 650,
-          '&::before': {
-            content: '""',
-            width: 6,
-            height: 6,
-            ml: 1,
-            borderRadius: '50%',
-            bgcolor: 'currentColor',
-          },
-          '& .MuiChip-label': { pl: 0.75 },
-        })}
-      />
-    ),
+    render: (row) => <StatusChip active={row.isActive} />,
   },
   {
     id: 'createdAt',
     label: 'Created date',
     value: (row) => row.createdAt,
-    filterValue: (row) => `${displayCreatedDate(row)} ${row.createdAt}`,
-    render: displayCreatedDate,
+    filterValue: (row) => `${formatDate(row.createdAt)} ${row.createdAt}`,
+    render: (row) => formatDate(row.createdAt),
   },
 ];

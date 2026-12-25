@@ -1,7 +1,8 @@
-import { Alert, Box, Button, Paper, Snackbar, Stack, Typography } from '@mui/material';
+import { Alert, Box, Button, Snackbar, Stack, Typography } from '@mui/material';
 import { useEffect, useState } from 'react';
 import { useAppDispatch, useAppSelector } from '../../store';
 import { loadUsers } from '../../store/slices/users/usersSlice';
+import { SummaryCards } from '../../ui-component/summary-cards/SummaryCards';
 import { DataTable } from '../../ui-component/table/DataTable';
 import { AddUserDialog } from './AddUserDialog';
 import { userColumns } from './columns';
@@ -47,49 +48,13 @@ export function UserManagementPage() {
         </Button>
       </Stack>
       {status === 'succeeded' && (
-        <Box
-          component="dl"
-          sx={{
-            m: 0,
-            display: 'grid',
-            gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
-            gap: { xs: 1, sm: 2 },
-          }}
-        >
-          {[
+        <SummaryCards
+          items={[
             { label: 'Total users', count: rows.length },
             { label: 'Active accounts', count: activeUsers },
             { label: 'Inactive accounts', count: rows.length - activeUsers },
-          ].map(({ label, count }) => (
-            <Paper
-              key={label}
-              variant="outlined"
-              sx={{
-                display: 'flex',
-                flexDirection: { xs: 'row', sm: 'column' },
-                alignItems: { xs: 'center', sm: 'flex-start' },
-                justifyContent: 'space-between',
-                gap: 1,
-                px: { xs: 1.75, sm: 2.5 },
-                py: { xs: 1.25, sm: 2 },
-                borderBlockStart: '2px solid',
-                borderBlockStartColor: 'dashboard.accentBorder',
-                boxShadow: (theme) => theme.palette.dashboard.surfaceShadow,
-              }}
-            >
-              <Typography component="dt" variant="body2" color="text.secondary" fontWeight={650}>
-                {label}
-              </Typography>
-              <Typography
-                component="dd"
-                variant="h6"
-                sx={{ m: 0, fontSize: '1.625rem', fontVariantNumeric: 'tabular-nums' }}
-              >
-                {count}
-              </Typography>
-            </Paper>
-          ))}
-        </Box>
+          ]}
+        />
       )}
       <DataTable
         label="Users"

@@ -10,6 +10,7 @@ import { TenantsModule } from 'src/modules/tenants/tenants.module';
 import { LocationModule } from 'src/modules/locations/location.module';
 import { HubLocationsModule } from 'src/modules/hub-locations/hub-locations.module';
 import { StorageModule } from 'src/modules/storage/storage.module';
+import { SupplierModule } from 'src/modules/supplier/supplier.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { StorageModule } from 'src/modules/storage/storage.module';
     LocationModule,
     HubLocationsModule,
     StorageModule,
+    SupplierModule,
   ],
   controllers: [AppController],
   providers: [AppService],

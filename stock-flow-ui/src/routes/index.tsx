@@ -8,6 +8,7 @@ import { LoginPage } from '../views/auth/LoginPage';
 import { FoundationPage } from '../views/FoundationPage';
 import { HubLocationsPage } from '../views/hub-locations';
 import { CategoriesPage } from '../views/categories';
+import { SuppliersPage } from '../views/suppliers';
 import { UserManagementPage } from '../views/user-management';
 import { paths } from './paths';
 import { RoleGuard } from './RoleGuard';
@@ -77,7 +78,22 @@ export const router = createBrowserRouter([
           </RoleGuard>
         ),
       },
-      { path: paths.categories, element: <RoleGuard allowed={[roles.admin]}><CategoriesPage /></RoleGuard> },
+      {
+        path: paths.categories,
+        element: (
+          <RoleGuard allowed={[roles.admin]}>
+            <CategoriesPage />
+          </RoleGuard>
+        ),
+      },
+      {
+        path: paths.suppliers,
+        element: (
+          <RoleGuard allowed={[roles.admin]}>
+            <SuppliersPage />
+          </RoleGuard>
+        ),
+      },
     ],
   },
 ]);

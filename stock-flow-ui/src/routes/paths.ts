@@ -6,4 +6,5 @@ export const paths = {
   userManagement: '/settings/user-management',
   hubLocations: '/settings/hub-locations',
   categories: '/settings/categories',
+  suppliers: '/settings/suppliers',
 } as const;

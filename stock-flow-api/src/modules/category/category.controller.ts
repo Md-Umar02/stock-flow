@@ -41,7 +41,7 @@ export class CategoryController {
     return await this.categoryService.create(request.user.id, body);
   }
 
-  @Get()
+  @Get('list')
   @Header('Cache-Control', 'no-store')
   async getCategory(
     @Query() query: ListCategoriesDto,

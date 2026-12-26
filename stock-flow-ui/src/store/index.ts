@@ -3,11 +3,19 @@ import { useDispatch, useSelector } from 'react-redux';
 import { authReducer } from './slices/auth/authSlice';
 import { hubsReducer } from './slices/hubs/hubsSlice';
 import { categoriesReducer } from './slices/categories/categoriesSlice';
+import { suppliersReducer } from './slices/suppliers/suppliersSlice';
 import { tenantsReducer } from './slices/tenants/tenantsSlice';
 import { usersReducer } from './slices/users/usersSlice';
 
 export const store = configureStore({
-  reducer: { auth: authReducer, tenants: tenantsReducer, users: usersReducer, hubs: hubsReducer, categories: categoriesReducer },
+  reducer: {
+    auth: authReducer,
+    tenants: tenantsReducer,
+    users: usersReducer,
+    hubs: hubsReducer,
+    categories: categoriesReducer,
+    suppliers: suppliersReducer,
+  },
 });
 
 export type RootState = ReturnType<typeof store.getState>;

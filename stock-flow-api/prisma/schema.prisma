@@ -44,6 +44,8 @@ model Users {
   createdCategories Category[]     @relation("CategoryCreatedBy")
   updatedCategories Category[]     @relation("CategoryUpdatedBy")
   uploadedFiles     FileUploads[]  @relation("FileUploadUploadedBy")
+  createdSuppliers  Suppliers[]    @relation("SupplierCreatedBy")
+  updatedSuppliers  Suppliers[]    @relation("SupplierUpdatedBy")
 
   @@map("users")
 }
@@ -85,9 +87,10 @@ model Tenants {
   createdAt DateTime @default(now()) @map("createdat")
   updatedAt DateTime @updatedAt @map("updatedat")
 
-  users UserTenants[]
-  hubs  HubLocations[]
-  files FileUploads[]
+  users     UserTenants[]
+  hubs      HubLocations[]
+  files     FileUploads[]
+  suppliers Suppliers[]
 
   @@map("tenants")
 }
@@ -143,6 +146,7 @@ model Cities {
   updatedAt DateTime       @updatedAt @map("updatedat")
   state     States         @relation(fields: [stateId], references: [id], onDelete: Restrict)
   hubs      HubLocations[]
+  suppliers Suppliers[]
 
   @@unique([stateId, name])
   @@map("cities")
@@ -194,4 +198,34 @@ model FileUploads {
   @@index([tenantId, isActive])
   @@index([uploadedById])
   @@map("fileuploads")
+}
+
+model Suppliers {
+  id            Int      @id @default(autoincrement())
+  tenantId      Int      @map("tenantid")
+  supplierCode  String   @map("suppliercode") @db.VarChar(50)
+  supplierName  String   @map("suppliername") @db.VarChar(150)
+  contactPerson String?  @map("contactperson") @db.VarChar(150)
+  email         String?  @db.VarChar(150)
+  phoneNumber   String   @map("phonenumber") @db.VarChar(12)
+  gstNumber     String?  @map("gstnumber") @db.VarChar(15)
+  cityId        Int?     @map("cityid")
+  address       String?  @db.VarChar(500)
+  postalCode    String?  @map("postalcode") @db.VarChar(6)
+  isActive      Boolean  @default(true) @map("isactive")
+  createdById   Int      @map("createdbyid")
+  updatedById   Int?     @map("updatedbyid")
+  createdAt     DateTime @default(now()) @map("createdat")
+  updatedAt     DateTime @updatedAt @map("updatedat")
+  tenant        Tenants  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  city          Cities?  @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  createdBy     Users    @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy     Users?   @relation("SupplierUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+
+  @@unique([tenantId, supplierCode])
+  @@index([tenantId, isActive])
+  @@index([cityId])
+  @@index([createdById])
+  @@index([updatedById])
+  @@map("suppliers")
 }

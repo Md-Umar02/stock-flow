@@ -5,4 +5,5 @@ export const paths = {
   workspace: '/app',
   userManagement: '/settings/user-management',
   hubLocations: '/settings/hub-locations',
+  categories: '/settings/categories',
 } as const;

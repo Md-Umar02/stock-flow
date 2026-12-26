@@ -10,10 +10,15 @@ datasource db {
 
 model Category {
   id          Int      @id @default(autoincrement())
-  name        String   @unique @db.VarChar(100)
+  name        String   @db.VarChar(100)
   description String?  @db.VarChar(191)
   createdAt   DateTime @default(now()) @map("createdat")
+  isActive    Boolean  @default(true) @map("isactive")
+  createdById Int?     @map("createdbyid")
+  updatedById Int?     @map("updatedbyid")
   updatedAt   DateTime @updatedAt @map("updatedat")
+  createdBy   Users?   @relation("CategoryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy   Users?   @relation("CategoryUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
 
   @@map("category")
 }
@@ -36,6 +41,8 @@ model Users {
   userTenants UserTenants[]
   createdHubs HubLocations[] @relation("HubCreatedBy")
   updatedHubs HubLocations[] @relation("HubUpdatedBy")
+  createdCategories Category[] @relation("CategoryCreatedBy")
+  updatedCategories Category[] @relation("CategoryUpdatedBy")
 
   @@map("users")
 }

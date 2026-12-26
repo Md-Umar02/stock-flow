@@ -36,6 +36,7 @@ const menuItems: readonly MenuItem[] = [
         path: paths.hubLocations,
         roles: [roles.admin],
       },
+      { id: 'categories', title: 'Category Management', breadcrumb: 'Category Management', path: paths.categories, roles: [roles.admin] },
     ],
   },
 ];

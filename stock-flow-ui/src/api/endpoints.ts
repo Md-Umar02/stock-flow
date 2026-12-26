@@ -11,6 +11,9 @@ export const endpoints = {
     detail: (id: number) => `/hub-locations/${id}`,
     status: (id: number) => `/hub-locations/${id}/status`,
   },
+  categories: {
+    list: '/categories', create: '/categories', dropdown: '/categories/dropdown', detail: (id: number) => `/categories/${id}`, status: (id: number) => `/categories/${id}/status`,
+  },
   tenants: {
     mine: '/tenants/my-tenants',
   },

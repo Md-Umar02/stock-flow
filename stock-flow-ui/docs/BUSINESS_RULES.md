@@ -83,7 +83,7 @@ Implementation acceptance criteria: enforce these checks server-side, use the ba
 | User list | ADMIN-facing list scoped to the administrator’s company; loading, empty and failure states | User-list API and permission confirmation |
 | Hub Location | ADMIN-only Settings page for the administrator’s assigned company; shared India location options | Location Master and Hub Location APIs |
 | Company toggle | MANAGER only; toggle between two assigned active companies in the header; clear previous tenant data on switch | Assigned-tenant and tenant-context contract |
-| Category management | List/create shared categories with globally unique names | Existing global Category APIs |
+| Category management | ADMIN-only management of shared categories; list/create/edit/activate/deactivate with globally unique names, while ADMIN/MANAGER/STAFF can read active dropdown options | Global Category APIs |
 
 Use React, TypeScript and Redux Toolkit for shared domain state. Keep password inputs and temporary password display in short-lived local state, not Redux or persistent storage. Disable repeat submissions while pending. Preserve ordinary form inputs after failures; clear sensitive values when no longer needed. Do not show success on an application-level failure. Do not implement unavailable endpoints by guessing their contracts.
 
@@ -107,7 +107,16 @@ Use React, TypeScript and Redux Toolkit for shared domain state. Keep password i
 
 ## 7. Data model context
 
-Core entities: Users, Roles, UserRoles, Tenants, UserTenants. UserRoles links users and global roles. UserTenants links users and tenants. Category is shared across companies and its names are globally unique. Tenant-owned records, including future products and warehouses, use explicit tenant ownership.
+Core entities: Users, Roles, UserRoles, Tenants, UserTenants. UserRoles links users and global roles. UserTenants links users and tenants. Category is shared across companies and its names are globally unique case-insensitively. Categories have active/inactive status, are never physically deleted, and retain existing product relationships when deactivated. Category create/update audit actors come from the authenticated user; legacy rows may have null audit actors because historical identities are not invented. Tenant-owned records, including future products and warehouses, use explicit tenant ownership.
+
+### Category catalogue — confirmed rules
+
+- Categories are global master data shared by Company A and Company B; Category has no tenantId.
+- Only ADMIN can create, edit, activate or deactivate categories. Either company's ADMIN can manage the shared catalogue.
+- Category names are trimmed and globally unique without regard to case. The database enforces this with a PostgreSQL case-insensitive unique index.
+- MANAGER and STAFF can fetch active categories for dropdowns. Inactive categories are excluded from future dropdown results.
+- Category deactivation is a status change only and does not alter existing product relationships. Categories are not physically deleted.
+- Each new or changed category records the authenticated actor in its audit fields.
 
 The repository's actual Prisma schema and API DTOs are the source of truth for implemented field names and types. Report conflicts with these requirements rather than silently changing business policy.
 

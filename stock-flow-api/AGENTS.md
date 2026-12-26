@@ -39,6 +39,7 @@ These rules apply to changes and reviews in this repository. Follow the existing
 - Follow the target module's existing pagination contract. Hub Locations currently paginate on the server; do not remove that behavior. Do not add pagination to other endpoints unless required by the feature or needed to safely handle dataset size.
 - Return only consumer-required fields and retain established sorting, filters, totals and summary semantics. Use `CommonResponseDTO` wherever applicable; do not invent module-specific response envelopes.
 - Keep authentication and role checks in existing guards/decorators. In Prisma role filters and authorization decisions, always use the role `titleKey` (such as `ADMIN`, `MANAGER`, or `STAFF`) instead of role IDs. Use shared role-key constants where available; never hardcode database role IDs. Apply tenant checks to direct-ID operations as well as list operations.
+- Always use async/await whenever possible for both controller, service.
 
 ## Testing and workflow
 

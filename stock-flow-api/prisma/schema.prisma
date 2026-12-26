@@ -37,12 +37,13 @@ model Users {
   createdAt          DateTime  @default(now()) @map("createdat")
   updatedAt          DateTime  @updatedAt @map("updatedat")
 
-  userRoles   UserRoles[]
-  userTenants UserTenants[]
-  createdHubs HubLocations[] @relation("HubCreatedBy")
-  updatedHubs HubLocations[] @relation("HubUpdatedBy")
-  createdCategories Category[] @relation("CategoryCreatedBy")
-  updatedCategories Category[] @relation("CategoryUpdatedBy")
+  userRoles         UserRoles[]
+  userTenants       UserTenants[]
+  createdHubs       HubLocations[] @relation("HubCreatedBy")
+  updatedHubs       HubLocations[] @relation("HubUpdatedBy")
+  createdCategories Category[]     @relation("CategoryCreatedBy")
+  updatedCategories Category[]     @relation("CategoryUpdatedBy")
+  uploadedFiles     FileUploads[]  @relation("FileUploadUploadedBy")
 
   @@map("users")
 }
@@ -86,6 +87,7 @@ model Tenants {
 
   users UserTenants[]
   hubs  HubLocations[]
+  files FileUploads[]
 
   @@map("tenants")
 }
@@ -170,4 +172,26 @@ model HubLocations {
   @@index([createdById])
   @@index([updatedById])
   @@map("hublocations")
+}
+
+model FileUploads {
+  id               Int      @id @default(autoincrement())
+  tenantId         Int      @map("tenantid")
+  bucketName       String   @map("bucketname") @db.VarChar(100)
+  filePath         String   @map("filepath") @db.VarChar(255)
+  originalFileName String   @map("originalfilename") @db.VarChar(255)
+  mimeType         String   @map("mimetype") @db.VarChar(100)
+  fileSize         Int      @map("filesize")
+  uploadedById     Int      @map("uploadedbyid")
+  isActive         Boolean  @default(true) @map("isactive")
+  createdAt        DateTime @default(now()) @map("createdat")
+  updatedAt        DateTime @updatedAt @map("updatedat")
+
+  tenant     Tenants @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  uploadedBy Users   @relation("FileUploadUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+
+  @@unique([bucketName, filePath])
+  @@index([tenantId, isActive])
+  @@index([uploadedById])
+  @@map("fileuploads")
 }

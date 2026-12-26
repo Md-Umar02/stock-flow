@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ConfigModule } from '@nestjs/config';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { PrismaModule } from 'src/modules/prisma/prisma.module';
@@ -8,9 +9,11 @@ import { AuthModule } from 'src/modules/auth/auth.module';
 import { TenantsModule } from 'src/modules/tenants/tenants.module';
 import { LocationModule } from 'src/modules/locations/location.module';
 import { HubLocationsModule } from 'src/modules/hub-locations/hub-locations.module';
+import { StorageModule } from 'src/modules/storage/storage.module';
 
 @Module({
   imports: [
+    ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,
     CategoryModule,
     UserManagementModule,
@@ -18,6 +21,7 @@ import { HubLocationsModule } from 'src/modules/hub-locations/hub-locations.modu
     TenantsModule,
     LocationModule,
     HubLocationsModule,
+    StorageModule,
   ],
   controllers: [AppController],
   providers: [AppService],

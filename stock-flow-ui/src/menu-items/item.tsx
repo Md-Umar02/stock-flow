@@ -17,6 +17,22 @@ export interface MenuItem {
 
 const menuItems: readonly MenuItem[] = [
   {
+    id: 'dashboard',
+    title: 'Dashboard',
+    breadcrumb: 'Dashboard',
+    icon: '⌂',
+    path: paths.workspace,
+    roles: [roles.admin, roles.manager, roles.staff],
+  },
+  {
+    id: 'products',
+    title: 'Products',
+    breadcrumb: 'Products',
+    icon: '▣',
+    path: paths.products,
+    roles: [roles.admin, roles.manager, roles.staff],
+  },
+  {
     id: 'settings',
     title: 'Settings',
     breadcrumb: 'Settings',

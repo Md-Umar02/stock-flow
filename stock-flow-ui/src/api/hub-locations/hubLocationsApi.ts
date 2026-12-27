@@ -37,6 +37,19 @@ interface ApiResponse<T> {
   message: string;
   data?: T;
 }
+export interface HubOption {
+  id: number;
+  name: string;
+  code: string;
+}
+export async function fetchHubOptions(signal: AbortSignal): Promise<HubOption[]> {
+  const { data } = await apiClient.get<ApiResponse<HubOption[]>>(endpoints.hubs.dropdown, {
+    signal,
+  });
+  assertSuccess(data);
+  if (!Array.isArray(data.data)) throw new Error('StockFlow returned invalid hub options.');
+  return data.data;
+}
 
 function assertSuccess(response: ApiResponse<unknown>) {
   if (typeof response?.status !== 'boolean' || typeof response.message !== 'string') {

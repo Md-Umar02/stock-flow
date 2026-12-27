@@ -44,20 +44,22 @@ export class AuthService {
         email: user.email,
         mustChangePassword: user.mustChangePassword,
         roleKeys: user.mustChangePassword ? [] : user.userRoles.map(({ role }) => role.titleKey),
-        themeKey: user.mustChangePassword ? null : await this.getCompanyThemeKey(user.id),
+        ...(user.mustChangePassword ? { tenantId: null, themeKey: null } : await this.getCompanyContext(user.id)),
       },
     };
   }
 
-  async getCompanyThemeKey(userId: number): Promise<string | null> {
+  async getCompanyContext(userId: number): Promise<{ tenantId: number | null; themeKey: string | null }> {
     const membershipFilter = { userId, isActive: true, tenant: { isActive: true } };
     try {
       const memberships = await this.prisma.userTenants.findMany({
         where: membershipFilter,
-        select: { tenant: { select: { themeKey: true } } },
+        select: { tenant: { select: { id: true, themeKey: true } } },
         take: 2,
       });
-      return memberships.length === 1 ? memberships[0].tenant.themeKey : null;
+      return memberships.length === 1
+        ? { tenantId: memberships[0].tenant.id, themeKey: memberships[0].tenant.themeKey }
+        : { tenantId: null, themeKey: null };
     } catch (error) {
       if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2022') {
         throw error;
@@ -65,7 +67,7 @@ export class AuthService {
 
       // The pg adapter does not always name the missing column. Verify that
       // the membership query still works when it omits only the theme data.
-      await this.prisma.userTenants.findMany({
+      const memberships = await this.prisma.userTenants.findMany({
         where: membershipFilter,
         select: { tenant: { select: { id: true } } },
         take: 2,
@@ -74,7 +76,9 @@ export class AuthService {
         this.logger.warn('Company theme storage is unavailable. Check migration 20261225123000_add_tenant_theme_key.');
         this.warnedAboutMissingThemeColumn = true;
       }
-      return null;
+      return memberships.length === 1
+        ? { tenantId: memberships[0].tenant.id, themeKey: null }
+        : { tenantId: null, themeKey: null };
     }
   }
 

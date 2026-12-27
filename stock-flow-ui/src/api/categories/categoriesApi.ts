@@ -6,6 +6,13 @@ export interface CategoryRow extends CategoryFields { id: number; createdAt: str
 export interface CategorySummary { total: number; active: number; inactive: number; }
 interface CategoryPage { rows: CategoryRow[]; total: number; pageSize: number; summary: CategorySummary; }
 interface ApiResponse<T> { status: boolean; message: string; data?: T; }
+export interface CategoryOption { id: number; name: string; }
+export async function fetchCategoryOptions(signal: AbortSignal): Promise<CategoryOption[]> {
+  const { data } = await apiClient.get<ApiResponse<CategoryOption[]>>(endpoints.categories.dropdown, { signal });
+  assertSuccess(data);
+  if (!Array.isArray(data.data)) throw new Error('StockFlow returned invalid category options.');
+  return data.data;
+}
 function assertSuccess(response: ApiResponse<unknown>) { if (typeof response?.status !== 'boolean' || typeof response.message !== 'string') throw new Error('StockFlow returned an invalid category response.'); if (!response.status) throw new Error(response.message); }
 async function fetchPage(page: number, signal: AbortSignal) {
   const { data } = await apiClient.get<ApiResponse<CategoryPage>>(endpoints.categories.list, { signal, params: { page, pageSize: 100, sortBy: 'createdAt', sortDirection: 'desc' } });

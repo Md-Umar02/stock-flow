@@ -38,6 +38,7 @@ export function startSession(
   verifiedRoleKeys: readonly RoleKey[],
   themeKey: string | null,
   restoring = false,
+  tenantId: number | null = null,
 ) {
   if (!restoring) clearTenantPreference();
   clearTimeout(expiryTimer);
@@ -52,7 +53,7 @@ export function startSession(
   }
   accessToken = token;
   store.dispatch(
-    sessionStarted({ mustChangePassword, email, roleKeys: verifiedRoleKeys, themeKey }),
+    sessionStarted({ mustChangePassword, email, roleKeys: verifiedRoleKeys, themeKey, tenantId }),
   );
 }
 
@@ -75,6 +76,7 @@ export async function restoreSession(signal: AbortSignal) {
         session.roleKeys,
         session.themeKey,
         true,
+        session.tenantId,
       );
     }
   } catch (error) {

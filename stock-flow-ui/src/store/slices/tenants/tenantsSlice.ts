@@ -67,11 +67,10 @@ const tenantsSlice = createSlice({
       .addCase(loadAssignedTenants.fulfilled, (state, action) => {
         if (state.requestId !== action.meta.requestId) return;
         const { assignedTenants, preferredTenantId } = action.payload;
+        const preferredTenant = assignedTenants.find(({ id }) => id === preferredTenantId);
+        const defaultTenant = assignedTenants.find(({ themeKey }) => themeKey === 'company-a');
         state.assignedTenants = assignedTenants;
-        state.activeTenantId =
-          assignedTenants.length === 1
-            ? assignedTenants[0].id
-            : (assignedTenants.find(({ id }) => id === preferredTenantId)?.id ?? null);
+        state.activeTenantId = (preferredTenant ?? defaultTenant ?? assignedTenants[0])?.id ?? null;
         state.status = 'ready';
         state.requestId = null;
       })
@@ -83,7 +82,10 @@ const tenantsSlice = createSlice({
           ? null
           : (action.error.message ?? 'Unable to load your companies.');
       })
-      .addCase(sessionStarted, resetTenants)
+      .addCase(sessionStarted, (state, action) => ({
+        ...resetTenants(state),
+        activeTenantId: action.payload.tenantId,
+      }))
       .addCase(sessionEnded, resetTenants),
 });
 

@@ -6,6 +6,7 @@ import { categoriesReducer } from './slices/categories/categoriesSlice';
 import { suppliersReducer } from './slices/suppliers/suppliersSlice';
 import { tenantsReducer } from './slices/tenants/tenantsSlice';
 import { usersReducer } from './slices/users/usersSlice';
+import { productsReducer } from './slices/products/productsSlice';
 
 export const store = configureStore({
   reducer: {
@@ -15,6 +16,7 @@ export const store = configureStore({
     hubs: hubsReducer,
     categories: categoriesReducer,
     suppliers: suppliersReducer,
+    products: productsReducer,
   },
 });
 

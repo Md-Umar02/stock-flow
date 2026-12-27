@@ -8,17 +8,52 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
+enum ProductReturnability {
+  RETURNABLE
+  NON_RETURNABLE
+}
+
+enum ProductApprovalAction {
+  SUBMITTED
+  APPROVED
+  REJECTED
+  RESUBMITTED
+}
+
+enum StockMovementType {
+  OPENING_STOCK
+  STOCK_IN
+  STOCK_OUT
+  TRANSFER_IN
+  TRANSFER_OUT
+  ADJUSTMENT_IN
+  ADJUSTMENT_OUT
+  RETURN_IN
+  RETURN_OUT
+}
+
+enum StockReferenceType {
+  PRODUCT_APPROVAL
+  MANUAL_MOVEMENT
+  STOCK_TRANSFER
+  PURCHASE_ORDER
+  GOODS_RECEIPT
+  STOCK_ADJUSTMENT
+  PRODUCT_RETURN
+}
+
 model Category {
-  id          Int      @id @default(autoincrement())
-  name        String   @db.VarChar(100)
-  description String?  @db.VarChar(191)
-  createdAt   DateTime @default(now()) @map("createdat")
-  isActive    Boolean  @default(true) @map("isactive")
-  createdById Int?     @map("createdbyid")
-  updatedById Int?     @map("updatedbyid")
-  updatedAt   DateTime @updatedAt @map("updatedat")
-  createdBy   Users?   @relation("CategoryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedBy   Users?   @relation("CategoryUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  id          Int        @id @default(autoincrement())
+  name        String     @db.VarChar(100)
+  description String?    @db.VarChar(191)
+  createdAt   DateTime   @default(now()) @map("createdat")
+  isActive    Boolean    @default(true) @map("isactive")
+  createdById Int?       @map("createdbyid")
+  updatedById Int?       @map("updatedbyid")
+  updatedAt   DateTime   @updatedAt @map("updatedat")
+  createdBy   Users?     @relation("CategoryCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy   Users?     @relation("CategoryUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  products    Products[]
 
   @@map("category")
 }
@@ -87,10 +122,15 @@ model Tenants {
   createdAt DateTime @default(now()) @map("createdat")
   updatedAt DateTime @updatedAt @map("updatedat")
 
-  users     UserTenants[]
-  hubs      HubLocations[]
-  files     FileUploads[]
-  suppliers Suppliers[]
+  users                  UserTenants[]
+  hubs                   HubLocations[]
+  files                  FileUploads[]
+  suppliers              Suppliers[]
+  products               Products[]
+  productSuppliers       ProductSuppliers[]
+  productApprovalHistory ProductApprovalHistory[]
+  inventory              Inventory[]
+  stockHistory           StockHistory[]
 
   @@map("tenants")
 }
@@ -102,8 +142,12 @@ model UserTenants {
   isActive  Boolean  @default(true) @map("isactive")
   createdAt DateTime @default(now()) @map("createdat")
 
-  user   Users   @relation(fields: [userId], references: [id], onDelete: Restrict)
-  tenant Tenants @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  user                  Users                    @relation(fields: [userId], references: [id], onDelete: Restrict)
+  tenant                Tenants                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  createdProducts       Products[]               @relation("ProductCreatedByMembership")
+  updatedProducts       Products[]               @relation("ProductUpdatedByMembership")
+  actedProductApprovals ProductApprovalHistory[] @relation("ProductApprovalActedByMembership")
+  createdStockHistories StockHistory[]           @relation("StockHistoryCreatedByMembership")
 
   @@unique([userId, tenantId])
   @@index([tenantId])
@@ -153,23 +197,26 @@ model Cities {
 }
 
 model HubLocations {
-  id          Int      @id @default(autoincrement())
-  tenantId    Int      @map("tenantid")
-  cityId      Int      @map("cityid")
-  name        String   @db.VarChar(150)
-  code        String   @db.VarChar(50)
-  address     String   @db.VarChar(500)
-  postalCode  String   @map("postalcode") @db.VarChar(6)
-  isActive    Boolean  @default(true) @map("isactive")
-  createdById Int      @map("createdbyid")
-  updatedById Int      @map("updatedbyid")
-  createdAt   DateTime @default(now()) @map("createdat")
-  updatedAt   DateTime @updatedAt @map("updatedat")
-  tenant      Tenants  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  city        Cities   @relation(fields: [cityId], references: [id], onDelete: Restrict)
-  createdBy   Users    @relation("HubCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedBy   Users    @relation("HubUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  id                Int         @id @default(autoincrement())
+  tenantId          Int         @map("tenantid")
+  cityId            Int         @map("cityid")
+  name              String      @db.VarChar(150)
+  code              String      @db.VarChar(50)
+  address           String      @db.VarChar(500)
+  postalCode        String      @map("postalcode") @db.VarChar(6)
+  isActive          Boolean     @default(true) @map("isactive")
+  createdById       Int         @map("createdbyid")
+  updatedById       Int         @map("updatedbyid")
+  createdAt         DateTime    @default(now()) @map("createdat")
+  updatedAt         DateTime    @updatedAt @map("updatedat")
+  tenant            Tenants     @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  city              Cities      @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  createdBy         Users       @relation("HubCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy         Users       @relation("HubUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  requestedProducts Products[]  @relation("ProductRequestedHub")
+  inventory         Inventory[]
 
+  @@unique([tenantId, id])
   @@unique([tenantId, code])
   @@index([tenantId, isActive])
   @@index([cityId])
@@ -191,9 +238,11 @@ model FileUploads {
   createdAt        DateTime @default(now()) @map("createdat")
   updatedAt        DateTime @updatedAt @map("updatedat")
 
-  tenant     Tenants @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  uploadedBy Users   @relation("FileUploadUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  tenant     Tenants    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  uploadedBy Users      @relation("FileUploadUploadedBy", fields: [uploadedById], references: [id], onDelete: Restrict)
+  products   Products[]
 
+  @@unique([tenantId, id])
   @@unique([bucketName, filePath])
   @@index([tenantId, isActive])
   @@index([uploadedById])
@@ -201,31 +250,168 @@ model FileUploads {
 }
 
 model Suppliers {
-  id            Int      @id @default(autoincrement())
-  tenantId      Int      @map("tenantid")
-  supplierCode  String   @map("suppliercode") @db.VarChar(50)
-  supplierName  String   @map("suppliername") @db.VarChar(150)
-  contactPerson String?  @map("contactperson") @db.VarChar(150)
-  email         String?  @db.VarChar(150)
-  phoneNumber   String   @map("phonenumber") @db.VarChar(12)
-  gstNumber     String?  @map("gstnumber") @db.VarChar(15)
-  cityId        Int?     @map("cityid")
-  address       String?  @db.VarChar(500)
-  postalCode    String?  @map("postalcode") @db.VarChar(6)
-  isActive      Boolean  @default(true) @map("isactive")
-  createdById   Int      @map("createdbyid")
-  updatedById   Int?     @map("updatedbyid")
-  createdAt     DateTime @default(now()) @map("createdat")
-  updatedAt     DateTime @updatedAt @map("updatedat")
-  tenant        Tenants  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
-  city          Cities?  @relation(fields: [cityId], references: [id], onDelete: Restrict)
-  createdBy     Users    @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
-  updatedBy     Users?   @relation("SupplierUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  id               Int                @id @default(autoincrement())
+  tenantId         Int                @map("tenantid")
+  supplierCode     String             @map("suppliercode") @db.VarChar(50)
+  supplierName     String             @map("suppliername") @db.VarChar(150)
+  contactPerson    String?            @map("contactperson") @db.VarChar(150)
+  email            String?            @db.VarChar(150)
+  phoneNumber      String             @map("phonenumber") @db.VarChar(12)
+  gstNumber        String?            @map("gstnumber") @db.VarChar(15)
+  cityId           Int?               @map("cityid")
+  address          String?            @db.VarChar(500)
+  postalCode       String?            @map("postalcode") @db.VarChar(6)
+  isActive         Boolean            @default(true) @map("isactive")
+  createdById      Int                @map("createdbyid")
+  updatedById      Int?               @map("updatedbyid")
+  createdAt        DateTime           @default(now()) @map("createdat")
+  updatedAt        DateTime           @updatedAt @map("updatedat")
+  tenant           Tenants            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  city             Cities?            @relation(fields: [cityId], references: [id], onDelete: Restrict)
+  createdBy        Users              @relation("SupplierCreatedBy", fields: [createdById], references: [id], onDelete: Restrict)
+  updatedBy        Users?             @relation("SupplierUpdatedBy", fields: [updatedById], references: [id], onDelete: Restrict)
+  productSuppliers ProductSuppliers[]
 
+  @@unique([tenantId, id])
   @@unique([tenantId, supplierCode])
   @@index([tenantId, isActive])
   @@index([cityId])
   @@index([createdById])
   @@index([updatedById])
   @@map("suppliers")
+}
+
+model ProductApprovalStatus {
+  id          Int                      @id @default(autoincrement())
+  titleKey    String                   @unique @map("titlekey") @db.VarChar(50)
+  displayName String                   @map("displayname") @db.VarChar(50)
+  products    Products[]
+  fromEvents  ProductApprovalHistory[] @relation("ProductApprovalFromStatus")
+  toEvents    ProductApprovalHistory[] @relation("ProductApprovalToStatus")
+
+  @@map("productapprovalstatus")
+}
+
+model Products {
+  id                     Int                      @id @default(autoincrement())
+  tenantId               Int                      @map("tenantid")
+  sku                    String                   @db.VarChar(100)
+  productName            String                   @map("productname") @db.VarChar(150)
+  description            String?                  @db.Text
+  categoryId             Int                      @map("categoryid")
+  statusId               Int                      @default(dbgenerated()) @map("statusid")
+  costPrice              Decimal                  @map("costprice") @db.Decimal(12, 2)
+  sellingPrice           Decimal                  @map("sellingprice") @db.Decimal(12, 2)
+  returnability          ProductReturnability
+  imageId                Int?                     @map("imageid")
+  requestedHubLocationId Int                      @map("requestedhublocationid")
+  requestedOpeningStock  Int                      @default(0) @map("requestedopeningstock")
+  requestedReorderLevel  Int                      @default(0) @map("requestedreorderlevel")
+  isActive               Boolean                  @default(true) @map("isactive")
+  createdById            Int                      @map("createdbyid")
+  updatedById            Int?                     @map("updatedbyid")
+  createdAt              DateTime                 @default(now()) @map("createdat")
+  updatedAt              DateTime                 @updatedAt @map("updatedat")
+  tenant                 Tenants                  @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  category               Category                 @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  status                 ProductApprovalStatus    @relation(fields: [statusId], references: [id], onDelete: Restrict)
+  image                  FileUploads?             @relation(fields: [tenantId, imageId], references: [tenantId, id], onDelete: Restrict)
+  requestedHubLocation   HubLocations             @relation("ProductRequestedHub", fields: [tenantId, requestedHubLocationId], references: [tenantId, id], onDelete: Restrict)
+  createdByMembership    UserTenants              @relation("ProductCreatedByMembership", fields: [createdById, tenantId], references: [userId, tenantId], onDelete: Restrict)
+  updatedByMembership    UserTenants?             @relation("ProductUpdatedByMembership", fields: [updatedById, tenantId], references: [userId, tenantId], onDelete: Restrict)
+  suppliers              ProductSuppliers[]
+  approvalHistory        ProductApprovalHistory[]
+  inventory              Inventory[]
+
+  @@unique([tenantId, sku])
+  @@unique([tenantId, id])
+  @@index([tenantId, statusId])
+  @@index([tenantId, categoryId])
+  @@index([tenantId, requestedHubLocationId])
+  @@map("products")
+}
+
+model ProductSuppliers {
+  id            Int       @id @default(autoincrement())
+  tenantId      Int       @map("tenantid")
+  productId     Int       @map("productid")
+  supplierId    Int       @map("supplierid")
+  purchasePrice Decimal   @map("purchaseprice") @db.Decimal(12, 2)
+  supplierSku   String?   @map("suppliersku") @db.VarChar(100)
+  leadTimeDays  Int?      @map("leadtimedays")
+  isPreferred   Boolean   @default(false) @map("ispreferred")
+  isActive      Boolean   @default(true) @map("isactive")
+  createdAt     DateTime  @default(now()) @map("createdat")
+  updatedAt     DateTime  @updatedAt @map("updatedat")
+  tenant        Tenants   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  product       Products  @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  supplier      Suppliers @relation(fields: [tenantId, supplierId], references: [tenantId, id], onDelete: Restrict)
+
+  @@unique([tenantId, productId, supplierId])
+  @@index([tenantId, supplierId])
+  @@index([tenantId, productId, isActive])
+  @@map("productsuppliers")
+}
+
+model ProductApprovalHistory {
+  id                Int                    @id @default(autoincrement())
+  tenantId          Int                    @map("tenantid")
+  productId         Int                    @map("productid")
+  fromStatusId      Int?                   @map("fromstatusid")
+  toStatusId        Int                    @map("tostatusid")
+  actionType        ProductApprovalAction  @map("actiontype")
+  remarks           String?                @db.Text
+  actedById         Int                    @map("actedbyid")
+  createdAt         DateTime               @default(now()) @map("createdat")
+  tenant            Tenants                @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  product           Products               @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  fromStatus        ProductApprovalStatus? @relation("ProductApprovalFromStatus", fields: [fromStatusId], references: [id], onDelete: Restrict)
+  toStatus          ProductApprovalStatus  @relation("ProductApprovalToStatus", fields: [toStatusId], references: [id], onDelete: Restrict)
+  actedByMembership UserTenants            @relation("ProductApprovalActedByMembership", fields: [actedById, tenantId], references: [userId, tenantId], onDelete: Restrict)
+
+  @@index([tenantId, productId, createdAt])
+  @@index([toStatusId])
+  @@map("productapprovalhistory")
+}
+
+model Inventory {
+  id            Int            @id @default(autoincrement())
+  tenantId      Int            @map("tenantid")
+  productId     Int            @map("productid")
+  hubLocationId Int            @map("hublocationid")
+  quantity      Int            @default(0)
+  reorderLevel  Int            @default(0) @map("reorderlevel")
+  createdAt     DateTime       @default(now()) @map("createdat")
+  updatedAt     DateTime       @updatedAt @map("updatedat")
+  tenant        Tenants        @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  product       Products       @relation(fields: [tenantId, productId], references: [tenantId, id], onDelete: Restrict)
+  hubLocation   HubLocations   @relation(fields: [tenantId, hubLocationId], references: [tenantId, id], onDelete: Restrict)
+  stockHistory  StockHistory[]
+
+  @@unique([tenantId, productId, hubLocationId])
+  @@unique([tenantId, id])
+  @@index([tenantId, hubLocationId])
+  @@map("inventory")
+}
+
+model StockHistory {
+  id                  Int                @id @default(autoincrement())
+  tenantId            Int                @map("tenantid")
+  inventoryId         Int                @map("inventoryid")
+  movementType        StockMovementType  @map("movementtype")
+  quantity            Int
+  previousQuantity    Int                @map("previousquantity")
+  newQuantity         Int                @map("newquantity")
+  referenceType       StockReferenceType @map("referencetype")
+  referenceId         Int?               @map("referenceid")
+  remarks             String?            @db.Text
+  createdById         Int                @map("createdbyid")
+  createdAt           DateTime           @default(now()) @map("createdat")
+  tenant              Tenants            @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  inventory           Inventory          @relation(fields: [tenantId, inventoryId], references: [tenantId, id], onDelete: Restrict)
+  createdByMembership UserTenants        @relation("StockHistoryCreatedByMembership", fields: [createdById, tenantId], references: [userId, tenantId], onDelete: Restrict)
+
+  @@index([tenantId, inventoryId, createdAt])
+  @@index([referenceType, referenceId])
+  @@map("stockhistory")
 }

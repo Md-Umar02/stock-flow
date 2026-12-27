@@ -45,7 +45,9 @@ export class AuthController {
         email,
         mustChangePassword,
         roleKeys: mustChangePassword ? [] : roleKeys,
-        themeKey: mustChangePassword ? null : await this.authService.getCompanyThemeKey(request.user.id),
+        ...(mustChangePassword
+          ? { tenantId: null, themeKey: null }
+          : await this.authService.getCompanyContext(request.user.id)),
       },
     };
   }

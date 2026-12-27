@@ -9,6 +9,7 @@ import { FoundationPage } from '../views/FoundationPage';
 import { HubLocationsPage } from '../views/hub-locations';
 import { CategoriesPage } from '../views/categories';
 import { SuppliersPage } from '../views/suppliers';
+import { ProductsPage } from '../views/products';
 import { UserManagementPage } from '../views/user-management';
 import { paths } from './paths';
 import { RoleGuard } from './RoleGuard';
@@ -57,9 +58,17 @@ export const router = createBrowserRouter([
       {
         path: paths.workspace,
         element: (
-          <FoundationPage title="Workspace">
+          <FoundationPage title="Dashboard">
             <Typography color="text.secondary">You’re signed in to StockFlow.</Typography>
           </FoundationPage>
+        ),
+      },
+      {
+        path: paths.products,
+        element: (
+          <RoleGuard allowed={[roles.admin, roles.manager, roles.staff]}>
+            <ProductsPage />
+          </RoleGuard>
         ),
       },
       {

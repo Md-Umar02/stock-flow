@@ -1,4 +1,12 @@
-import { Alert, Button, IconButton, InputAdornment, Stack, SvgIcon, TextField } from '@mui/material';
+import {
+  Alert,
+  Button,
+  IconButton,
+  InputAdornment,
+  Stack,
+  SvgIcon,
+  TextField,
+} from '@mui/material';
 import { useState } from 'react';
 import type { SubmitEvent } from 'react';
 import { login } from '../../api/auth/authApi';
@@ -27,6 +35,8 @@ export function LoginPage() {
           session.email,
           session.roleKeys,
           session.themeKey,
+          false,
+          session.tenantId,
         );
       }
     });

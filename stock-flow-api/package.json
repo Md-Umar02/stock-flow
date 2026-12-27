@@ -19,6 +19,7 @@
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "seed:admin": "ts-node -r dotenv/config scripts/seed-admin.ts",
     "seed:locations": "ts-node -r dotenv/config scripts/seed-locations.ts",
+    "seed:product-status": "ts-node -r dotenv/config scripts/seed-product-approval-status.ts",
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {

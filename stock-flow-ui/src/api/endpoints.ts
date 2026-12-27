@@ -25,6 +25,13 @@ export const endpoints = {
     detail: (id: number) => `/suppliers/${id}`,
     status: (id: number) => `/suppliers/${id}/status`,
   },
+  products: {
+    list: '/products',
+    create: '/products',
+    approve: (id: number) => `/products/${id}/approve`,
+    reject: (id: number) => `/products/${id}/reject`,
+    approvalHistory: (id: number) => `/products/${id}/approval-history`,
+  },
   tenants: {
     mine: '/tenants/my-tenants',
   },

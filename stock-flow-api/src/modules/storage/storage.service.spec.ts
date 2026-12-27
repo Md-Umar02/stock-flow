@@ -25,6 +25,10 @@ const bucket = {
     ReturnType<StorageBucket['createSignedUrl']>,
     Parameters<StorageBucket['createSignedUrl']>
   >(),
+  createSignedUrls: jest.fn<
+    ReturnType<StorageBucket['createSignedUrls']>,
+    Parameters<StorageBucket['createSignedUrls']>
+  >(),
   remove: jest.fn<
     ReturnType<StorageBucket['remove']>,
     Parameters<StorageBucket['remove']>
@@ -60,7 +64,10 @@ describe('StorageService', () => {
     fileUploads: {
       create: jest.Mock<Promise<unknown>, [unknown]>;
       findFirst: jest.Mock<Promise<unknown>, [unknown]>;
+      findMany: jest.Mock<Promise<unknown[]>, [unknown]>;
+      delete: jest.Mock<Promise<unknown>, [unknown]>;
     };
+    products: { findFirst: jest.Mock<Promise<unknown>, [unknown]> };
     userTenants: { findFirst: jest.Mock<Promise<unknown>, [unknown]> };
   };
   let logger: { error: jest.Mock<void, [string, string?]> };
@@ -85,12 +92,19 @@ describe('StorageService', () => {
       },
       error: null,
     });
+    bucket.createSignedUrls.mockResolvedValue({
+      data: [],
+      error: null,
+    });
 
     prisma = {
       fileUploads: {
         create: jest.fn<Promise<unknown>, [unknown]>(),
         findFirst: jest.fn<Promise<unknown>, [unknown]>(),
+        findMany: jest.fn<Promise<unknown[]>, [unknown]>(),
+        delete: jest.fn<Promise<unknown>, [unknown]>(),
       },
+      products: { findFirst: jest.fn<Promise<unknown>, [unknown]>() },
       userTenants: {
         findFirst: jest
           .fn<Promise<unknown>, [unknown]>()
@@ -293,5 +307,138 @@ describe('StorageService', () => {
 
     expect(response.status).toBe(false);
     expect(response.message).not.toContain('signing failed');
+  });
+
+  it('batch signs only active same-tenant files and deduplicates file IDs', async () => {
+    prisma.fileUploads.findMany.mockResolvedValue([
+      { id: 22, bucketName: 'stockflow-files', filePath: '7/one.webp' },
+      { id: 23, bucketName: 'stockflow-files', filePath: '7/two.webp' },
+    ]);
+    bucket.createSignedUrls.mockResolvedValue({
+      data: [
+        {
+          path: '7/one.webp',
+          signedUrl: 'https://storage.example/one',
+          error: null,
+        },
+        {
+          path: '7/two.webp',
+          signedUrl: 'https://storage.example/two',
+          error: null,
+        },
+      ],
+      error: null,
+    } as never);
+
+    const result = await service.getFileSignedUrls([22, 23, 22, 24], 7, 12);
+
+    expect(result).toEqual(
+      new Map([
+        [22, 'https://storage.example/one'],
+        [23, 'https://storage.example/two'],
+        [24, null],
+      ]),
+    );
+    expect(prisma.fileUploads.findMany).toHaveBeenCalledWith({
+      where: { id: { in: [22, 23, 24] }, tenantId: 7, isActive: true },
+      select: { id: true, bucketName: true, filePath: true },
+    });
+    expect(bucket.createSignedUrls).toHaveBeenCalledWith(
+      ['7/one.webp', '7/two.webp'],
+      STORAGE_LIMITS.SIGNED_URL_EXPIRY_SECONDS,
+    );
+  });
+
+  it('keeps individual batch signing failures null and logs them', async () => {
+    prisma.fileUploads.findMany.mockResolvedValue([
+      { id: 22, bucketName: 'stockflow-files', filePath: '7/one.webp' },
+      { id: 23, bucketName: 'stockflow-files', filePath: '7/two.webp' },
+    ]);
+    bucket.createSignedUrls.mockResolvedValue({
+      data: [
+        {
+          path: '7/one.webp',
+          signedUrl: 'https://storage.example/one',
+          error: null,
+        },
+        {
+          path: '7/two.webp',
+          signedUrl: null,
+          error: new Error('no access') as never,
+        },
+      ],
+      error: null,
+    } as never);
+
+    const result = await service.getFileSignedUrls([22, 23], 7, 12);
+
+    expect(result.get(22)).toBe('https://storage.example/one');
+    expect(result.get(23)).toBeNull();
+    expect(logger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('removes only an unreferenced upload owned by the requested tenant', async () => {
+    prisma.fileUploads.findFirst.mockResolvedValue({
+      id: 22,
+      bucketName: 'stockflow-files',
+      filePath: '7/file.webp',
+    });
+    prisma.products.findFirst.mockResolvedValue(null);
+    prisma.fileUploads.delete.mockResolvedValue({ id: 22 });
+
+    await expect(service.cleanupUnattachedProductImage(22, 7)).resolves.toBe(
+      true,
+    );
+
+    expect(prisma.fileUploads.findFirst).toHaveBeenCalledWith({
+      where: { id: 22, tenantId: 7 },
+      select: { id: true, bucketName: true, filePath: true },
+    });
+    expect(prisma.products.findFirst).toHaveBeenCalledWith({
+      where: { tenantId: 7, imageId: 22 },
+      select: { id: true },
+    });
+    expect(bucket.remove).toHaveBeenCalledWith(['7/file.webp']);
+    expect(prisma.fileUploads.delete).toHaveBeenCalledWith({
+      where: { id: 22, tenantId: 7 },
+      select: { id: true },
+    });
+  });
+
+  it('preserves a file that already has a product reference', async () => {
+    prisma.fileUploads.findFirst.mockResolvedValue({
+      id: 22,
+      bucketName: 'stockflow-files',
+      filePath: '7/file.webp',
+    });
+    prisma.products.findFirst.mockResolvedValue({ id: 8 });
+
+    await expect(service.cleanupUnattachedProductImage(22, 7)).resolves.toBe(
+      false,
+    );
+
+    expect(bucket.remove).not.toHaveBeenCalled();
+    expect(prisma.fileUploads.delete).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledTimes(1);
+  });
+
+  it('logs failed product image compensation cleanup', async () => {
+    prisma.fileUploads.findFirst.mockResolvedValue({
+      id: 22,
+      bucketName: 'stockflow-files',
+      filePath: '7/file.webp',
+    });
+    prisma.products.findFirst.mockResolvedValue(null);
+    bucket.remove.mockResolvedValueOnce({
+      data: null,
+      error: new Error('remove failed') as never,
+    });
+
+    await expect(service.cleanupUnattachedProductImage(22, 7)).resolves.toBe(
+      false,
+    );
+
+    expect(prisma.fileUploads.delete).not.toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledTimes(1);
   });
 });

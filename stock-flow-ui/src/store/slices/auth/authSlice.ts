@@ -12,6 +12,7 @@ interface AuthState {
   email: string | null;
   roleKeys: readonly RoleKey[];
   themeKey: string | null;
+  tenantId: number | null;
 }
 
 const initialState: AuthState = {
@@ -20,6 +21,7 @@ const initialState: AuthState = {
   email: null,
   roleKeys: [],
   themeKey: null,
+  tenantId: null,
 };
 
 const authSlice = createSlice({
@@ -33,6 +35,7 @@ const authSlice = createSlice({
         email: string;
         roleKeys: readonly RoleKey[];
         themeKey: string | null;
+        tenantId: number | null;
       }>,
     ) {
       state.status = action.payload.mustChangePassword ? 'restricted' : 'authenticated';
@@ -40,6 +43,7 @@ const authSlice = createSlice({
       state.email = action.payload.email;
       state.roleKeys = action.payload.mustChangePassword ? [] : [...action.payload.roleKeys];
       state.themeKey = action.payload.mustChangePassword ? null : action.payload.themeKey;
+      state.tenantId = action.payload.mustChangePassword ? null : action.payload.tenantId;
     },
     sessionEnded(_state, action: PayloadAction<SessionNotice | null>) {
       return { ...initialState, notice: action.payload };

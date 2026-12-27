@@ -43,6 +43,8 @@ interface DataTableProps<Row> {
   emptyMessage: string;
   onRetry: () => void;
   exportFilename?: string;
+  onRowClick?: (row: Row) => void;
+  rowLabel?: (row: Row) => string;
 }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' });
@@ -82,6 +84,8 @@ export function DataTable<Row>({
   emptyMessage,
   onRetry,
   exportFilename,
+  onRowClick,
+  rowLabel,
 }: DataTableProps<Row>) {
   const [filters, setFilters] = useState<Record<string, string>>({});
   const [sort, setSort] = useState<{ id: string; direction: 'asc' | 'desc' }>();
@@ -305,7 +309,41 @@ export function DataTable<Row>({
           <TableBody>
             {!error &&
               pageRows.map((row) => (
-                <TableRow key={rowId(row)} hover>
+                <TableRow
+                  key={rowId(row)}
+                  hover={Boolean(onRowClick)}
+                  tabIndex={onRowClick ? 0 : undefined}
+                  aria-label={onRowClick ? (rowLabel?.(row) ?? `Open ${label} details`) : undefined}
+                  onClick={
+                    onRowClick
+                      ? (event) => {
+                          const target = event.target;
+                          if (
+                            target instanceof Element &&
+                            target.closest(
+                              'button,a,input,select,textarea,[role="button"],[role="checkbox"],[role="link"]',
+                            )
+                          )
+                            return;
+                          onRowClick(row);
+                        }
+                      : undefined
+                  }
+                  onKeyDown={
+                    onRowClick
+                      ? (event) => {
+                          if (
+                            (event.key === 'Enter' || event.key === ' ') &&
+                            event.target === event.currentTarget
+                          ) {
+                            event.preventDefault();
+                            onRowClick(row);
+                          }
+                        }
+                      : undefined
+                  }
+                  sx={onRowClick ? { cursor: 'pointer' } : undefined}
+                >
                   {visible.map((column) => (
                     <TableCell
                       key={column.id}

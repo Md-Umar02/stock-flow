@@ -40,6 +40,20 @@ interface ApiResponse<T> {
   message: string;
   data?: T;
 }
+export interface SupplierOption {
+  id: number;
+  supplierCode: string;
+  supplierName: string;
+}
+export async function fetchSupplierOptions(signal: AbortSignal): Promise<SupplierOption[]> {
+  const { data } = await apiClient.get<ApiResponse<SupplierOption[]>>(
+    endpoints.suppliers.dropdown,
+    { signal },
+  );
+  assertSuccess(data);
+  if (!Array.isArray(data.data)) throw new Error('StockFlow returned invalid supplier options.');
+  return data.data;
+}
 
 function assertSuccess(response: ApiResponse<unknown>) {
   if (typeof response?.status !== 'boolean' || typeof response.message !== 'string') {

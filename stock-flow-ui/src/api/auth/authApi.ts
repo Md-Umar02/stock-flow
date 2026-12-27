@@ -13,11 +13,13 @@ export interface LoginResult {
   email: string;
   roleKeys: RoleKey[];
   mustChangePassword: boolean;
+  tenantId: number | null;
   themeKey: string | null;
 }
 
-type LoginResponse = Omit<LoginResult, 'roleKeys' | 'themeKey'> & {
+type LoginResponse = Omit<LoginResult, 'roleKeys' | 'themeKey' | 'tenantId'> & {
   roleKeys: unknown;
+  tenantId?: unknown;
   themeKey?: unknown;
 };
 
@@ -53,7 +55,10 @@ function readSession(response: AuthResponse<LoginResponse>): LoginResult {
     !session.email ||
     !Array.isArray(session.roleKeys) ||
     !session.roleKeys.every((role: unknown) => typeof role === 'string') ||
-    typeof session.mustChangePassword !== 'boolean'
+    typeof session.mustChangePassword !== 'boolean' ||
+    (session.tenantId !== undefined &&
+      session.tenantId !== null &&
+      typeof session.tenantId !== 'number')
   ) {
     throw new Error('StockFlow returned an invalid session.');
   }
@@ -61,6 +66,7 @@ function readSession(response: AuthResponse<LoginResponse>): LoginResult {
   return {
     ...session,
     roleKeys: Object.values(roles).filter((role) => roleKeys.includes(role)),
+    tenantId: typeof session.tenantId === 'number' ? session.tenantId : null,
     themeKey: typeof session.themeKey === 'string' ? session.themeKey : null,
   };
 }

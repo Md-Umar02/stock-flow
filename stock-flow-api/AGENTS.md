@@ -48,3 +48,16 @@ Before changing code, read this file and relevant docs, inspect Git status, the 
 After changes, inspect package scripts before running them. `npm run lint` and `npm run format` modify files; do not run them as read-only checks. Use `npm run build`, relevant tests, and non-mutating lint/type checks where available. Review the final diff and report checks actually run, remaining failures and unverified behavior. Do not commit or push automatically.
 
 Use the configured Supabase MCP for required database inspection when available. Confirm the target project, prefer read-only queries, and do not apply remote schema/data changes without approval. If it is unavailable, state that database verification was not performed.
+
+## Business Requirements
+
+- Read BUSINESS_RULES.md before implementing
+  or modifying any business functionality.
+- Follow the documented business rules,
+  role permissions and tenant restrictions.
+- Do not introduce undocumented business rules.
+- Ask for clarification when requirements conflict.
+- Update BUSINESS_RULES.md when new business
+  decisions are explicitly approved.
+- Do not implement future-phase requirements
+  unless specifically requested.

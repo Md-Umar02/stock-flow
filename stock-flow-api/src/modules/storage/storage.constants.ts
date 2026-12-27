@@ -32,7 +32,12 @@ export const STORAGE_LOG_MESSAGES = {
   METADATA_FAILED: 'Image metadata creation failed after storage upload',
   CLEANUP_FAILED:
     'Uploaded image cleanup failed after metadata creation failure',
+  PRODUCT_COMPENSATION_FAILED: 'Cleanup failed after product creation failure',
+  PRODUCT_COMPENSATION_SKIPPED:
+    'Cleanup skipped because the upload is already referenced by a product',
   TENANT_ACCESS_CHECK_FAILED: 'Storage tenant authorization check failed',
   SIGNED_URL_FAILED: 'Supabase signed URL generation failed',
+  BATCH_SIGNED_URL_FAILED: 'Supabase batch signed URL generation failed',
+  BATCH_SIGNED_URL_ITEM_FAILED: 'Supabase signed URL failed for one file',
   CONFIGURATION_FAILED: 'Supabase Storage configuration is invalid',
 } as const;

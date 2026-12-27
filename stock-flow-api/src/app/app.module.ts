@@ -11,6 +11,7 @@ import { LocationModule } from 'src/modules/locations/location.module';
 import { HubLocationsModule } from 'src/modules/hub-locations/hub-locations.module';
 import { StorageModule } from 'src/modules/storage/storage.module';
 import { SupplierModule } from 'src/modules/supplier/supplier.module';
+import { ProductModule } from 'src/modules/product/product.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { SupplierModule } from 'src/modules/supplier/supplier.module';
     HubLocationsModule,
     StorageModule,
     SupplierModule,
+    ProductModule,
   ],
   controllers: [AppController],
   providers: [AppService],

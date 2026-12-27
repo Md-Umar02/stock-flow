@@ -336,4 +336,130 @@ export class StorageService {
       return { status: false, message: STORAGE_MESSAGES.SIGNED_URL_FAILED };
     }
   }
+
+  async getFileSignedUrls(
+    fileIds: number[],
+    tenantId: number,
+    userId: number,
+  ): Promise<Map<number, string | null>> {
+    const uniqueFileIds = [...new Set(fileIds)];
+    const signedUrls = new Map<number, string | null>(
+      uniqueFileIds.map((fileId) => [fileId, null]),
+    );
+    if (uniqueFileIds.length === 0) return signedUrls;
+
+    try {
+      if (!(await this.hasActiveTenantMembership(userId, tenantId))) {
+        return signedUrls;
+      }
+
+      const files = await this.prisma.fileUploads.findMany({
+        where: {
+          id: { in: uniqueFileIds },
+          tenantId,
+          isActive: true,
+        },
+        select: { id: true, bucketName: true, filePath: true },
+      });
+      const filesByBucket = new Map<
+        string,
+        { id: number; bucketName: string; filePath: string }[]
+      >();
+      for (const file of files) {
+        const bucketFiles = filesByBucket.get(file.bucketName) ?? [];
+        bucketFiles.push(file);
+        filesByBucket.set(file.bucketName, bucketFiles);
+      }
+
+      for (const [bucketName, bucketFiles] of filesByBucket) {
+        try {
+          const { data, error } = await this.supabase.storage
+            .from(bucketName)
+            .createSignedUrls(
+              bucketFiles.map(({ filePath }) => filePath),
+              STORAGE_LIMITS.SIGNED_URL_EXPIRY_SECONDS,
+            );
+          if (error || !data) {
+            this.logger.error(
+              `${STORAGE_LOG_MESSAGES.BATCH_SIGNED_URL_FAILED} (tenantId: ${tenantId})`,
+              getErrorTrace(error),
+            );
+            continue;
+          }
+
+          const resultsByPath = new Map<string, (typeof data)[number]>();
+          for (const result of data) {
+            if (typeof result.path === 'string') {
+              resultsByPath.set(result.path, result);
+            }
+          }
+          for (const file of bucketFiles) {
+            const result = resultsByPath.get(file.filePath);
+            if (!result || result.error || !result.signedUrl) {
+              this.logger.error(
+                `${STORAGE_LOG_MESSAGES.BATCH_SIGNED_URL_ITEM_FAILED} (fileId: ${file.id}, tenantId: ${tenantId})`,
+                result?.error ?? undefined,
+              );
+              continue;
+            }
+            signedUrls.set(file.id, result.signedUrl);
+          }
+        } catch (error: unknown) {
+          this.logger.error(
+            `${STORAGE_LOG_MESSAGES.BATCH_SIGNED_URL_FAILED} (tenantId: ${tenantId})`,
+            getErrorTrace(error),
+          );
+        }
+      }
+    } catch (error: unknown) {
+      this.logger.error(
+        `${STORAGE_LOG_MESSAGES.BATCH_SIGNED_URL_FAILED} (tenantId: ${tenantId})`,
+        getErrorTrace(error),
+      );
+    }
+
+    return signedUrls;
+  }
+
+  async cleanupUnattachedProductImage(
+    fileId: number,
+    tenantId: number,
+  ): Promise<boolean> {
+    try {
+      const file = await this.prisma.fileUploads.findFirst({
+        where: { id: fileId, tenantId },
+        select: { id: true, bucketName: true, filePath: true },
+      });
+      if (!file) return true;
+
+      const productReference = await this.prisma.products.findFirst({
+        where: { tenantId, imageId: file.id },
+        select: { id: true },
+      });
+      if (productReference) {
+        this.logger.error(
+          `${STORAGE_LOG_MESSAGES.PRODUCT_COMPENSATION_SKIPPED} (fileId: ${fileId}, tenantId: ${tenantId})`,
+        );
+        return false;
+      }
+
+      const { error } = await this.supabase.storage
+        .from(file.bucketName)
+        .remove([file.filePath]);
+      if (error) throw error;
+
+      await this.prisma.fileUploads.delete({
+        where: { id: file.id, tenantId },
+        select: { id: true },
+      });
+      return true;
+    } catch (error: unknown) {
+      const trace = getErrorTrace(error);
+      this.logger.error(
+        `${STORAGE_LOG_MESSAGES.PRODUCT_COMPENSATION_FAILED} (fileId: ${fileId}, tenantId: ${tenantId})`,
+        trace,
+      );
+      return false;
+    }
+  }
 }
